@@ -11,6 +11,15 @@ git clone https://github.com/yuta-yoshinaga/reversi4colorwpf.git
 cd reversi4colorwpf
 ```
 
+### Test
+
+Linux では Docker または .NET SDK 10 が必要です。
+
+```sh
+bash scripts/lint.sh
+bash scripts/test.sh
+```
+
 ### Deploy
 [API Document](https://yuta-yoshinaga.github.io/reversi4colorwpf/)
 
