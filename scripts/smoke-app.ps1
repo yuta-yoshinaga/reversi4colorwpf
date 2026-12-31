@@ -6,6 +6,7 @@ $stdout = [System.IO.Path]::GetTempFileName()
 $process = $null
 $oldHttpsProxy = $env:HTTPS_PROXY
 try {
+  # Nothing listens there, so the app cannot ask GitHub, whose newer release would open a question.
   $env:HTTPS_PROXY = 'http://127.0.0.1:9'
   $process = Start-Process (Resolve-Path $Exe) -PassThru -RedirectStandardOutput $stdout
   $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
