@@ -4,7 +4,7 @@
 param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$OutDir, [switch]$Force)
 $ErrorActionPreference = 'Stop'
 if (-not $env:CI -and -not $Force) { throw 'try-windows: this deletes your settings; add -Force to run it' }
-Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Drawing
 $app = [Reflection.Assembly]::LoadFrom((Resolve-Path $Exe).Path)
 $application = [Windows.Application]::new()
 $application.ShutdownMode = 'OnExplicitShutdown'
@@ -75,9 +75,40 @@ $window.Width = 500; $window.Height = 520
 Save-Picture $window 'small'
 Assert ((Get-Member1 $window 'btn_undo').ActualHeight -ge 20) 'the buttons stay visible in a small window'
 
+# Another color must not cost the game, and a new rule must start one. The first setting is what the window works with.
+$setting = (Get-Member1 $window 'm_AppSettings').Clone()
+$setting.mPlayerColor2 = [Drawing.Color]::Yellow
+Invoke-Member1 $window 'ApplySettings' @($setting)
+Wait-Until { Test-Idle $window } 'the new color'
+Assert ((Get-Moves $window) -eq $moves) 'the game goes on after a change of a color'
+Save-Picture $window 'yellow'
+$window.Close()
+
+$window = Open-Game $moves
+Assert $true 'the game goes on after a restart'
+Assert ((Get-Member1 $window 'm_AppSettings').mPlayerColor2.R -eq 255) 'the color was saved'
 Invoke-Button $window 'btn_undo'
 Wait-Until { (Get-Moves $window) -eq '' -and (Test-Idle $window) } 'the undo'
 Assert (-not (Get-Member1 $window 'btn_undo').IsEnabled) 'UNDO is disabled again'
+Assert (-not (Test-Path (Join-Path $data 'Save.xml'))) 'there is no save without a move'
+
+# A win against the normal CPU counts, and a game with an undo (player 0) does not.
+Invoke-Member1 $window 'GameResultMsg' @(1, 1, 1)
+Invoke-Member1 $window 'GameResultMsg' @(2, 0, 1)
+# Windows PowerShell reads this file as ANSI, so it holds only ASCII.
+Assert ($window.Title -match '^Reversi - \S+ 1\S 0\S 0\S$') "the title shows the record: $($window.Title)"
+$setting = (Get-Member1 $window 'm_AppSettings').Clone()
+$setting.mMasuCntMenu = 1; $setting.mMasuCnt = 8; $setting.mMode = 1
+Invoke-Member1 $window 'ApplySettings' @($setting)
+Wait-Until { (Test-Idle $window) -and (Get-Moves $window) -eq '' } 'a game of four people on a small board'
+Assert ($window.Title -eq 'Reversi') 'there is no record without a CPU'
+Save-Picture $window 'eight'
+$window.Close()
+
+# A broken save must not stop the app.
+Set-Content (Join-Path $data 'Save.xml') 'broken'
+$window = Open-Game ''
+Assert $true 'a broken save starts a new game'
 $window.Close()
 
 Get-ChildItem $data -Filter *.xml | Remove-Item

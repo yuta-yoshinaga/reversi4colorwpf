@@ -17,10 +17,12 @@ Windows で遊べる 4 色リバーシ
 - 置ける場所を示すアシスト
 - コマ、マス、枠線の色と、ゲームの速さ、終了時のアニメーションの変更
 - 待った（UNDO）、棋譜、最後に置いたコマの印
+- CPU の強さごとの戦績。待ったを使った対局は数えません
+- 途中で閉じても、次に起動したときに続きから再開
 
 ## Usage
 ### Download
-[最新リリース](https://github.com/yuta-yoshinaga/reversi4colorwpf/releases/latest) から `Reversi4ColorWpf-Setup-x.y.z.exe` をダウンロードして実行してください。管理者権限は不要です。.NET Framework 4.6.1 以降が必要です。署名がないため「Windows によって PC が保護されました」と表示された場合は、「詳細情報」から「実行」を選んでください。アンインストールは Windows の設定の「アプリ」から行えます。設定は `%ProgramData%\Y.Y Magic\Reversi4colorWpf` に残ります。
+[最新リリース](https://github.com/yuta-yoshinaga/reversi4colorwpf/releases/latest) から `Reversi4ColorWpf-Setup-x.y.z.exe` をダウンロードして実行してください。管理者権限は不要です。.NET Framework 4.6.1 以降が必要です。署名がないため「Windows によって PC が保護されました」と表示された場合は、「詳細情報」から「実行」を選んでください。アンインストールは Windows の設定の「アプリ」から行えます。設定と戦績、途中の対局は `%ProgramData%\Y.Y Magic\Reversi4colorWpf` に残ります。
 インストールせずに使う場合は、`Reversi4ColorWpf-x.y.z.zip` を展開して `Reversi4ColorWpf.exe` を実行してください。
 
 ### Install
