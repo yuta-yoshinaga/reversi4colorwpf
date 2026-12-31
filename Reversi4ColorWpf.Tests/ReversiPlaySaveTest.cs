@@ -27,10 +27,15 @@ namespace Reversi4ColorWpf.Tests
 
 		private static ReversiPlay Game(int mode, int player = 1, int moves = 0)
 		{
-			var play = New(mode, player);
-			play.reset();
-			for (var i = 0; i < moves; i++) PlayFirstLegal(play);
-			return play;
+			// The CPUs move at random and sometimes finish the game this early. Such a game has no save.
+			for (var i = 0; ; i++)
+			{
+				var play = New(mode, player);
+				play.reset();
+				for (var j = 0; j < moves && play.mGameEndSts == 0; j++) PlayFirstLegal(play);
+				if (play.mGameEndSts == 0) return play;
+				Assert.True(i < 20, "every game ended early");
+			}
 		}
 
 		private static void PlayFirstLegal(ReversiPlay play)
@@ -88,8 +93,6 @@ namespace Reversi4ColorWpf.Tests
 		public void AGameGoesOnFromItsSave(int mode, int player, int moves)
 		{
 			var play = Game(mode, player, moves);
-			// The CPUs move at random and sometimes finish the game this early. Such a game has no save.
-			for (var i = 0; i < 20 && play.mGameEndSts != 0; i++) play = Game(mode, player, moves);
 			play.mUndone = 1;
 			var serializer = new XmlSerializer(typeof(ReversiSave));
 			var text = new StringWriter();
