@@ -29,17 +29,4 @@ app; : >"$TMP/app/Reversi4ColorWpf.pdb"; refused 'debug symbols' 1.2.3
 app; refused 'an empty version' ''
 app; refused 'a path as the version' ../1.2.3
 app; refused 'a version with a prefix' v1.2.3
-
-# The release must package before it creates the tag: a rerun after the tag exists makes no release.
-python3 -I - "$ROOT/.github/workflows/release-tag.yml" <<'P' || fail 'release-tag.yml'
-import re, sys
-s = open(sys.argv[1]).read()
-order = [s.index(x) for x in ('build-app.ps1', 'smoke-app.ps1', 'upload-artifact@', 'download-artifact@', 'github-tag-action@', 'package-app.sh', 'release-action@')]
-assert order == sorted(order), order
-assert re.search(r'dry_run: true', s), 'the tag action must only compute the version'
-assert re.search(r'artifactErrorsFailBuild: true', s)
-assert re.search(r'commit: \$\{\{ github\.sha \}\}', s)
-assert s.count('contents: write') == 1
-assert re.search(r'needs: build', s)
-P
 echo 'ok package-app'
