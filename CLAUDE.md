@@ -54,7 +54,7 @@ The default `GITHUB_TOKEN` permission is read-only. A workflow that writes must 
 - `develop` is the default branch and the target for pull requests.
 - Pushes, pull requests, and merges require an explicit instruction in the current session.
 - A push to `master` creates a version tag without a `v` prefix and a GitHub Release (`.github/workflows/release-tag.yml`). Confirm a merge into `master` separately with the user. No pull request check tries this workflow. The release carries the zip made by `scripts/package-app.sh`; if the upload fails after the release was created, attach the files by hand with `gh release upload`, because a rerun makes no release.
-- `.github/workflows/api-docs.yml` generates API documentation from comments with `Doxygen/Doxyfile.doxy` and publishes it to https://yuta-yoshinaga.github.io/reversi4colorwpf/ on every push to `develop`; pull requests only generate it. Existing comments have many deficiencies, so warnings do not fail the build, but add explanations to new members. Do not commit `Doxygen/html/`. Files in `docs/` are old generated output and are no longer published.
+- `.github/workflows/api-docs.yml` generates API documentation from comments with `Doxygen/Doxyfile.doxy` and publishes it to https://yuta-yoshinaga.github.io/reversi4colorwpf/ on every push to `develop`; pull requests only generate it. Existing comments have many deficiencies, so warnings do not fail the build, but add explanations to new members. Do not commit `Doxygen/html/`.
 - Shared hooks are copies from `go_trumpcards`. Do not fix their copies here; use `scripts/shared-hooks.sh sync <SHA>` with the source commit.
 
 ## Commit message format
