@@ -27,7 +27,7 @@ scripts/shared-hooks.sh check
 - `Reversi4ColorWpf/Model/` contains the game model. `MyReversi` owns the board, legal moves, counts, and history; `ReversiPlay` runs turn and CPU play; `ReversiSetting` stores game and display settings; `ReversiConst` defines game constants; `ReversiPoint` stores board coordinates; `ReversiHistory` stores a move and its color; `ReversiAnz` stores move analysis; and `HslColor` converts HSL and RGB colors.
 - `MainWindow` is the game window and `SettingWindow` edits settings. `ReversiPlay` exposes `ViewMsgDlg`, `DrawSingle`, `CurColMsg`, and `CurStsMsg` delegates as its UI callbacks.
 - `tools/WpfBuildCheck` is a compile check targeting `net461`. `Reversi4ColorWpf.Tests` links `Model/*.cs` and runs them on `net10.0`. Keep WPF types out of `Model/` and use C# 7.3 syntax supported by both targets.
-- Register every new `.cs` or `.xaml` file manually in `Reversi4ColorWpf/Reversi4ColorWpf.csproj`; `project-files.test.sh` checks project registration.
+- Register every new `.cs`, `.xaml`, or `.resx` file manually in `Reversi4ColorWpf/Reversi4ColorWpf.csproj`; `project-files.test.sh` checks project registration.
 - The namespace is `Reversi4colorWpf` (lowercase `c`), unlike the `Reversi4ColorWpf` directory and assembly name.
 
 ## Testing
