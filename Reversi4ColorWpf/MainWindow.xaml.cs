@@ -64,6 +64,7 @@ namespace Reversi4colorWpf
 		private string[,] drawText = new string[ReversiConst.DEF_MASU_CNT_MAX_VAL, ReversiConst.DEF_MASU_CNT_MAX_VAL];	//!< 描いたテキスト
 		private int lastMoveY = -1;	//!< 最後に置いたコマのY座標
 		private int lastMoveX = -1;	//!< 最後に置いたコマのX座標
+		private ReversiCursor keyboardCursor = new ReversiCursor();	//!< キーボードカーソル
 
 		[System.Runtime.InteropServices.DllImport("gdi32.dll")]
 		public static extern bool DeleteObject(IntPtr hObject);				//!< gdi32.dllのDeleteObjectメソッドの使用を宣言する。
@@ -103,6 +104,7 @@ namespace Reversi4colorWpf
 				this.m_ReversiPlay.moves = this.MovesMsg;
 				this.m_ReversiPlay.lastMove = this.LastMoveMsg;
 				this.m_ReversiPlay.gameResult = this.GameResultMsg;
+				this.applyTheme();
 				this.UpdateWindowTitle();
 				this.appInit();
 				Task newTask = new Task(() => { if (!this.m_ReversiPlay.restore(save)) this.m_ReversiPlay.reset(); });
@@ -190,11 +192,76 @@ namespace Reversi4colorWpf
 		/// @fn void UpdateWindowTitle()
 		private void UpdateWindowTitle()
 		{
-			string[] names = { "弱い", "普通", "強い" };
+			string[] names = { "弱い", "普通", "強い", "やや強い" };
 			int type = this.m_AppSettings.mType;
 			this.Title = this.m_AppSettings.mMode == ReversiConst.DEF_MODE_ONE && type >= 0 && type < names.Length
 				? "Reversi - " + names[type] + " " + this.m_Record.getWin(type) + "勝 " + this.m_Record.getDraw(type) + "分 " + this.m_Record.getLose(type) + "敗"
 				: "Reversi";
+		}
+
+		/// @brief 選択したテーマをウィンドウ部品に反映します。
+		/// @fn void applyTheme()
+		private void applyTheme()
+		{
+			if (this.m_AppSettings.mTheme == 0)
+			{
+				this.ClearValue(Window.BackgroundProperty);
+				this.label_sts1.ClearValue(Control.ForegroundProperty);
+				this.label_sts2.ClearValue(Control.ForegroundProperty);
+				this.textBox_moves.ClearValue(Control.BackgroundProperty);
+				this.textBox_moves.ClearValue(Control.ForegroundProperty);
+				Button[] defaults = { this.btn_reset, this.btn_undo, this.btn_setting };
+				foreach (Button button in defaults) { button.ClearValue(Control.BackgroundProperty); button.ClearValue(Control.ForegroundProperty); }
+				return;
+			}
+			ReversiTheme theme = ReversiTheme.get(this.m_AppSettings.mTheme);
+			SolidColorBrush background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(theme.window.A, theme.window.R, theme.window.G, theme.window.B));
+			SolidColorBrush text = new SolidColorBrush(System.Windows.Media.Color.FromArgb(theme.text.A, theme.text.R, theme.text.G, theme.text.B));
+			SolidColorBrush buttonBackground = new SolidColorBrush(System.Windows.Media.Color.FromArgb(theme.button.A, theme.button.R, theme.button.G, theme.button.B));
+			this.Background = background;
+			this.label_sts1.Foreground = text;
+			this.label_sts2.Foreground = text;
+			this.textBox_moves.Background = buttonBackground;
+			this.textBox_moves.Foreground = text;
+			Button[] buttons = { this.btn_reset, this.btn_undo, this.btn_setting };
+			foreach (Button button in buttons) { button.Background = buttonBackground; button.Foreground = text; }
+		}
+
+		/// @brief キー入力を処理します。
+		/// @fn bool HandleKey(Key key, ModifierKeys modifiers)
+		private bool HandleKey(Key key, ModifierKeys modifiers)
+		{
+			if (key == Key.Tab) { this.HideKeyboardCursor(); return false; }
+			if (key == Key.Escape) { this.HideKeyboardCursor(); return true; }
+			if (key == Key.Z && (modifiers & ModifierKeys.Control) == ModifierKeys.Control && this.btn_undo.IsEnabled) { this.btn_undo_Click(this.btn_undo, new RoutedEventArgs()); return true; }
+			if (key == Key.F2) { this.btn_reset_Click(this.btn_reset, new RoutedEventArgs()); return true; }
+			if (this.textBox_moves.IsKeyboardFocused) return false;
+			if (modifiers == ModifierKeys.None && (key == Key.Up || key == Key.Down || key == Key.Left || key == Key.Right))
+			{
+				this.MoveKeyboardCursor(key == Key.Up ? -1 : key == Key.Down ? 1 : 0, key == Key.Left ? -1 : key == Key.Right ? 1 : 0);
+				return true;
+			}
+			if (this.keyboardCursor.visible && (key == Key.Enter || key == Key.Space)) { this.PlaySquare(this.keyboardCursor.y, this.keyboardCursor.x); return true; }
+			return false;
+		}
+
+		/// @brief キーボードカーソルを移動して再描画します。
+		/// @fn void MoveKeyboardCursor(int dy, int dx)
+		private void MoveKeyboardCursor(int dy, int dx)
+		{
+			int oldY = this.keyboardCursor.y; int oldX = this.keyboardCursor.x; bool wasVisible = this.keyboardCursor.visible;
+			this.keyboardCursor.move(dy, dx, this.m_AppSettings.mMasuCnt);
+			if (wasVisible) this.DrawSingleRaw(oldY, oldX, this.drawSts[oldY, oldX], this.drawBk[oldY, oldX], this.drawText[oldY, oldX]);
+			this.DrawSingleRaw(this.keyboardCursor.y, this.keyboardCursor.x, this.drawSts[this.keyboardCursor.y, this.keyboardCursor.x], this.drawBk[this.keyboardCursor.y, this.keyboardCursor.x], this.drawText[this.keyboardCursor.y, this.keyboardCursor.x]);
+		}
+
+		/// @brief キーボードカーソルを隠して再描画します。
+		/// @fn void HideKeyboardCursor()
+		private void HideKeyboardCursor()
+		{
+			if (!this.keyboardCursor.visible) return;
+			int y = this.keyboardCursor.y; int x = this.keyboardCursor.x; this.keyboardCursor.hide();
+			this.DrawSingleRaw(y, x, this.drawSts[y, x], this.drawBk[y, x], this.drawText[y, x]);
 		}
 
 		////////////////////////////////////////////////////////////////////////////////
@@ -446,6 +513,10 @@ namespace Reversi4colorWpf
 				g.DrawRectangle(curPen1, 0, 0, (float)curPict.ActualWidth, (float)curPict.ActualHeight);
 				// 先に描いた四角に内接する楕円を黒で描く
 				if(curBru2 != null) g.FillEllipse(curBru2, 2, 2, (float)curPict.ActualWidth - 4, (float)curPict.ActualHeight - 4);
+				if (this.keyboardCursor.visible && y == this.keyboardCursor.y && x == this.keyboardCursor.x)
+				{
+					using (System.Drawing.Pen cursorPen = new System.Drawing.Pen(System.Drawing.Color.DarkOrange, Math.Max(2F, (float)Math.Min(curPict.ActualWidth, curPict.ActualHeight) / 12F))) g.DrawRectangle(cursorPen, 3, 3, (int)curPict.ActualWidth - 6, (int)curPict.ActualHeight - 6);
+				}
 				if (y == this.lastMoveY && x == this.lastMoveX && sts != ReversiConst.REVERSI_STS_NONE)
 				{
 					int markSize = Math.Max(2, Math.Min((int)curPict.ActualWidth, (int)curPict.ActualHeight) / 4);
@@ -628,6 +699,7 @@ namespace Reversi4colorWpf
 		////////////////////////////////////////////////////////////////////////////////
 		private void pictureBox_Click(object sender, MouseButtonEventArgs e)
 		{
+			this.HideKeyboardCursor();
 			int Column = Grid.GetColumn((UIElement)sender);
 			int Row = Grid.GetRow((UIElement)sender);
 			this.PlaySquare(Row, Column);
@@ -675,6 +747,7 @@ namespace Reversi4colorWpf
 		////////////////////////////////////////////////////////////////////////////////
 		private void btn_setting_Click(object sender, RoutedEventArgs e)
 		{
+			this.HideKeyboardCursor();
 			SettingWindow form = new SettingWindow(this.m_AppSettings.Clone());
 			form.Owner = this;
 			if (form.ShowDialog() == true) this.ApplySettings(form.mSetting);
@@ -684,12 +757,15 @@ namespace Reversi4colorWpf
 		/// @fn void ApplySettings(ReversiSetting setting)
 		private void ApplySettings(ReversiSetting setting)
 		{
+			bool boardSizeChanged = this.m_AppSettings.mMasuCnt != setting.mMasuCnt;
+			if (boardSizeChanged) this.HideKeyboardCursor();
 			this.m_AppSettings = setting;
 			System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(this.GetDataPath("AppSetting.xml")));
 			this.SaveXmlFile(this.GetDataPath("AppSetting.xml"), this.m_AppSettings);
 			bool canContinue = this.m_ReversiPlay.canContinue(this.m_AppSettings);
 			if (!canContinue) this.m_ReversiPlay.mSetting = this.m_AppSettings;
 			this.UpdateWindowTitle();
+			this.applyTheme();
 			this.appInit();
 			this.UpdateLayout();
 			Task newTask = new Task(() => { if (canContinue) this.m_ReversiPlay.changeSetting(this.m_AppSettings); else this.m_ReversiPlay.reset(); });
@@ -741,6 +817,13 @@ namespace Reversi4colorWpf
 		///	@date			2017.10.20
 		///
 		////////////////////////////////////////////////////////////////////////////////
+		/// @brief ウィンドウのキー入力を処理します。
+		/// @fn void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+		private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+		{
+			e.Handled = this.HandleKey(e.Key, Keyboard.Modifiers);
+		}
+
 		private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
 		{
 			System.Console.WriteLine("Window_SizeChanged() : ");

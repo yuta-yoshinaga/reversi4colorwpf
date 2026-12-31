@@ -88,6 +88,8 @@ namespace Reversi4ColorWpf.Tests
 		public void AGameGoesOnFromItsSave(int mode, int player, int moves)
 		{
 			var play = Game(mode, player, moves);
+			// The CPUs move at random and sometimes finish the game this early. Such a game has no save.
+			for (var i = 0; i < 20 && play.mGameEndSts != 0; i++) play = Game(mode, player, moves);
 			play.mUndone = 1;
 			var serializer = new XmlSerializer(typeof(ReversiSave));
 			var text = new StringWriter();

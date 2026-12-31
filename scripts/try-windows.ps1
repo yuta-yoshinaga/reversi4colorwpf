@@ -60,15 +60,29 @@ function Invoke-Button($Window, [string]$Name) {
   (Get-Member1 $Window $Name).RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
 }
 
+function Send-Key($Window, [string]$Key, [int]$Times = 1, [string]$Modifiers = 'None') {
+  for ($i = 0; $i -lt $Times; $i++) { Invoke-Member1 $Window 'HandleKey' @([Windows.Input.Key]$Key, [Windows.Input.ModifierKeys]$Modifiers) }
+}
+
 $window = Open-Game ''
 Assert (-not (Get-Member1 $window 'btn_undo').IsEnabled) 'UNDO is disabled without a move'
 Save-Picture $window 'start'
-# Black can play at e3.
-Invoke-Member1 $window 'PlaySquare' @(2, 4)
+# The first arrow shows the cursor in the middle, at g7. Black can play at e3.
+$source = [Windows.PresentationSource]::FromVisual($window)
+$keyEvent = [Windows.Input.KeyEventArgs]::new([Windows.Input.Keyboard]::PrimaryDevice, $source, 0, [Windows.Input.Key]::Up)
+$keyEvent.RoutedEvent = [Windows.Input.Keyboard]::PreviewKeyDownEvent
+$window.RaiseEvent($keyEvent)
+Assert ($keyEvent.Handled -and (Get-Member1 $window 'keyboardCursor').visible) 'an arrow key shows the cursor'
+Send-Key $window 'Up' 4
+Send-Key $window 'Left' 2
+Save-Picture $window 'cursor'
+Send-Key $window 'Enter'
 Wait-Until { (Get-Moves $window).StartsWith('1e3 2') -and (Test-Idle $window) } 'the answers of the CPUs'
 $moves = Get-Moves $window
 Assert ($moves.Split(' ').Count -ge 4) "every CPU played: $moves"
 Assert (Get-Member1 $window 'btn_undo').IsEnabled 'UNDO is enabled after a move'
+Send-Key $window 'Escape'
+Assert (-not (Get-Member1 $window 'keyboardCursor').visible) 'Escape hides the cursor'
 Save-Picture $window 'played'
 Assert ((Get-Cell $window 2 4).Children.Count -eq 1) 'a square keeps only its last picture'
 $window.Width = 500; $window.Height = 520
@@ -87,7 +101,7 @@ $window.Close()
 $window = Open-Game $moves
 Assert $true 'the game goes on after a restart'
 Assert ((Get-Member1 $window 'm_AppSettings').mPlayerColor2.R -eq 255) 'the color was saved'
-Invoke-Button $window 'btn_undo'
+Send-Key $window 'Z' 1 'Control'
 Wait-Until { (Get-Moves $window) -eq '' -and (Test-Idle $window) } 'the undo'
 Assert (-not (Get-Member1 $window 'btn_undo').IsEnabled) 'UNDO is disabled again'
 Assert (-not (Test-Path (Join-Path $data 'Save.xml'))) 'there is no save without a move'
@@ -103,9 +117,39 @@ Invoke-Member1 $window 'ApplySettings' @($setting)
 Wait-Until { (Test-Idle $window) -and (Get-Moves $window) -eq '' } 'a game of four people on a small board'
 Assert ($window.Title -eq 'Reversi') 'there is no record without a CPU'
 Save-Picture $window 'eight'
+
+# The strong CPU, player 4 and the dark theme.
+$setting = (Get-Member1 $window 'm_AppSettings').Clone()
+$setting.mMode = 0; $setting.mType = 2; $setting.mPlayer = 4; $setting.mTheme = 1; $setting.mMasuCntMenu = 3; $setting.mMasuCnt = 12
+Invoke-Member1 $window 'ApplySettings' @($setting)
+Wait-Until { (Get-Moves $window).Split(' ').Count -eq 3 -and (Test-Idle $window) } 'the opening of three CPUs'
+$point = (Get-Member1 $window 'm_ReversiPlay').mReversi.getPoint(4, 0)
+$watch = [Diagnostics.Stopwatch]::StartNew()
+Invoke-Member1 $window 'PlaySquare' @($point.y, $point.x)
+Wait-Until { (Get-Moves $window).Split(' ').Count -ge 7 -and (Test-Idle $window) } 'the answers of the strong CPUs'
+Write-Host "three strong CPUs answered in $($watch.ElapsedMilliseconds) ms"
+Save-Picture $window 'dark'
+
+$settingType = $app.GetType('Reversi4colorWpf.SettingWindow', $true)
+$settings = [Activator]::CreateInstance($settingType, @($setting.Clone()))
+$settings.Show()
+Save-Picture $settings 'setting'
+$strong = Get-Member1 $settings 'radioButtonType3'
+Assert ($strong.IsEnabled -and $strong.IsChecked) 'the strong CPU can be chosen'
+(Get-Member1 $settings 'radioButtonType4').IsChecked = $true
+(Get-Member1 $settings 'comboBoxTheme').SelectedIndex = 2
+Invoke-Member1 $settings 'loadSettingForm'
+Assert ($settings.mSetting.mType -eq 3 -and $settings.mSetting.mTheme -eq 2) 'the fairly strong CPU and the theme are read from the window'
+$settings.Close()
+
+# F2 starts a new game.
+$old = Get-Moves $window
+Send-Key $window 'F2'
+Wait-Until { (Get-Moves $window) -ne $old -and (Get-Moves $window).Split(' ').Count -eq 3 -and (Test-Idle $window) } 'a new game with F2'
 $window.Close()
 
 # A broken save must not stop the app.
+Get-ChildItem $data -Filter *.xml | Remove-Item
 Set-Content (Join-Path $data 'Save.xml') 'broken'
 $window = Open-Game ''
 Assert $true 'a broken save starts a new game'
