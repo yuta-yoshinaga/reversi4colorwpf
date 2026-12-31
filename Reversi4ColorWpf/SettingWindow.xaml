@@ -54,9 +54,9 @@
         <Label Content="マス背景の色" HorizontalAlignment="Left" Margin="267,188,0,0" VerticalAlignment="Top"/>
         <Canvas x:Name="pictureBoxBorderColor" HorizontalAlignment="Left" Height="41" Margin="368,217,0,0" VerticalAlignment="Top" Width="38" Background="Black" AutomationProperties.IsRowHeader="True" MouseLeftButtonDown="pictureBoxBorderColor_MouseLeftButtonDown"/>
         <Label Content="マス枠の色" HorizontalAlignment="Left" Margin="355,188,0,0" VerticalAlignment="Top"/>
-        <Canvas x:Name="pictureBoxPlayerColor3" HorizontalAlignment="Left" Height="41" Margin="47,291,0,-31" VerticalAlignment="Top" Width="38" Background="Black" MouseLeftButtonDown="pictureBoxPlayerColor1_MouseLeftButtonDown"/>
+        <Canvas x:Name="pictureBoxPlayerColor3" HorizontalAlignment="Left" Height="41" Margin="47,291,0,-31" VerticalAlignment="Top" Width="38" Background="Black" MouseLeftButtonDown="pictureBoxPlayerColor3_MouseLeftButtonDown"/>
         <Label Content="プレイヤー3のコマの色" HorizontalAlignment="Left" Margin="13,262,0,0" VerticalAlignment="Top"/>
-        <Canvas x:Name="pictureBoxPlayerColor4" HorizontalAlignment="Left" Height="41" Margin="164,294,0,-34" VerticalAlignment="Top" Width="38" Background="White" MouseLeftButtonDown="pictureBoxPlayerColor2_MouseLeftButtonDown"/>
+        <Canvas x:Name="pictureBoxPlayerColor4" HorizontalAlignment="Left" Height="41" Margin="164,294,0,-34" VerticalAlignment="Top" Width="38" Background="White" MouseLeftButtonDown="pictureBoxPlayerColor4_MouseLeftButtonDown"/>
         <Label Content="プレイヤー4のコマの色" HorizontalAlignment="Left" Margin="130,263,0,0" VerticalAlignment="Top"/>
         <RadioButton x:Name="radioButtonPlayer3" Content="プレイヤー3" HorizontalAlignment="Left" Margin="517,37,0,0" VerticalAlignment="Top" GroupName="radioButtonPlayer"/>
         <RadioButton x:Name="radioButtonPlayer4" Content="プレイヤー4" HorizontalAlignment="Left" Margin="602,37,0,0" VerticalAlignment="Top" GroupName="radioButtonPlayer"/>
