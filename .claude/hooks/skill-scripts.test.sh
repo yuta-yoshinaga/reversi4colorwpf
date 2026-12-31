@@ -52,7 +52,7 @@ FAILURE_OUTPUT="$TMP/failure-output" MUTATED_FILE="$file" MUTATION_MAX_FAILURES=
 grep -q 'WARNING: mutation caused 4 failing tests' "$TMP/out"
 sed -i '/Ns.Sample/d' "$TMP/failure-output"
 FAILURE_OUTPUT="$TMP/failure-output" MUTATED_FILE="$file" MUTATION_MAX_FAILURES=3 bash "$ROOT/.claude/skills/mutation-proof/scripts/mutate.sh" "$file" old new -- "$TMP/emit-failures" >"$TMP/out" 2>&1
-! grep -q 'WARNING:' "$TMP/out"
+if grep -q 'WARNING:' "$TMP/out"; then echo 'FAIL: unexpected warning'; exit 1; fi
 
 # The merge gate uses the four configured required jobs.
 mkdir -p "$TMP/bin"
