@@ -6,7 +6,8 @@
 
 ## Usage
 ### Download
-[Releases](https://github.com/yuta-yoshinaga/reversi4colorwpf/releases) から zip をダウンロードして展開し、`Reversi4ColorWpf.exe` を実行してください。Windows と .NET Framework 4.6.1 以降が必要です。署名がないため、Windows の警告が出たり、起動がブロックされたりすることがあります。
+[最新リリース](https://github.com/yuta-yoshinaga/reversi4colorwpf/releases/latest) から `Reversi4ColorWpf-Setup-x.y.z.exe` をダウンロードして実行してください。管理者権限は不要です。.NET Framework 4.6.1 以降が必要です。署名がないため「Windows によって PC が保護されました」と表示された場合は、「詳細情報」から「実行」を選んでください。アンインストールは Windows の設定の「アプリ」から行えます。設定は `%ProgramData%\Y.Y Magic\Reversi4colorWpf` に残ります。
+インストールせずに使う場合は、`Reversi4ColorWpf-x.y.z.zip` を展開して `Reversi4ColorWpf.exe` を実行してください。
 
 ### Install
 ```sh

@@ -63,6 +63,7 @@
 #*.RTF   diff=astextplain
 
 # Bash cannot run scripts with CRLF, and the shared hooks are compared byte for byte.
+*.iss        text eol=crlf
 *.sh        text eol=lf
 *.py        text eol=lf
 /.claude/** text eol=lf
