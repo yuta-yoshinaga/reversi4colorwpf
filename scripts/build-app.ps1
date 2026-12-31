@@ -5,7 +5,6 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
-if ($LASTEXITCODE -ne 0) { throw "build-app: vswhere failed (exit $LASTEXITCODE)" }
 if (-not $msbuild) { throw 'build-app: MSBuild of Visual Studio was not found' }
 
 $bin = Join-Path $root 'Reversi4ColorWpf/bin/Release'
