@@ -6,14 +6,14 @@ namespace Reversi4ColorWpf.Tests
 	/// <summary>
 	/// Board rules of MyReversi. The expected values are worked out by hand from the
 	/// four-color rules and are not taken from the constants of the application.
-	/// Known bug: makeMasuSts adds the red stones to the blue count, so getBetCnt is
-	/// checked for black and white only. Add blue and red when that is fixed.
 	/// </summary>
 	public class MyReversiTest
 	{
 		private const int None = 0;
 		private const int Black = 1;
 		private const int White = 2;
+		private const int Blue = 3;
+		private const int Red = 4;
 
 		private static MyReversi NewBoard()
 		{
@@ -53,6 +53,8 @@ namespace Reversi4ColorWpf.Tests
 			AssertBoard(board, InitialBoard);
 			Assert.Equal(4, board.getBetCnt(Black));
 			Assert.Equal(4, board.getBetCnt(White));
+			Assert.Equal(4, board.getBetCnt(Blue));
+			Assert.Equal(4, board.getBetCnt(Red));
 			Assert.Equal(0, board.getHistoryCnt());
 			Assert.Equal(0, board.getGameEndSts());
 		}
@@ -79,6 +81,8 @@ namespace Reversi4ColorWpf.Tests
 			});
 			Assert.Equal(10, board.getBetCnt(Black));
 			Assert.Equal(2, board.getBetCnt(White));
+			Assert.Equal(3, board.getBetCnt(Blue));
+			Assert.Equal(2, board.getBetCnt(Red));
 		}
 
 		[Fact]
