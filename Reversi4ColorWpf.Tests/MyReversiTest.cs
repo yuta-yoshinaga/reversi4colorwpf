@@ -112,6 +112,81 @@ namespace Reversi4ColorWpf.Tests
 			Assert.Equal(0, board.getHistoryCnt());
 		}
 
+		[Theory]
+		[InlineData(20, 0)]
+		[InlineData(0, 20)]
+		[InlineData(-1, 0)]
+		[InlineData(0, -1)]
+		public void SquaresOutsideTheLargestBoardAreRefused(int y, int x)
+		{
+			var board = new MyReversi(20, 20);
+
+			Assert.Equal(-1, board.getMasuSts(y, x));
+			Assert.Equal(-1, board.getMasuStsOld(y, x));
+			foreach (var color in new[] { Black, White, Blue, Red })
+			{
+				Assert.Equal(0, board.getMasuStsEna(color, y, x));
+				Assert.Equal(-1, board.getMasuStsCnt(color, y, x));
+				Assert.Equal(0, board.getPassEna(color, y, x));
+				Assert.Null(board.getPointAnz(color, y, x));
+				Assert.Equal(-1, board.setMasuSts(color, y, x));
+			}
+		}
+
+		[Fact]
+		public void TheLastSquareIsOnTheBoard()
+		{
+			var board = new MyReversi(20, 20);
+			board.setMasuStsForcibly(White, 19, 19);
+
+			Assert.Equal(White, board.getMasuSts(19, 19));
+			Assert.Equal(None, board.getMasuStsOld(19, 19));
+			Assert.Equal(0, board.getMasuStsCnt(Black, 19, 19));
+			Assert.NotNull(board.getPointAnz(Black, 19, 19));
+		}
+
+		[Fact]
+		public void ListsEndAtTheNumberOfSquares()
+		{
+			var board = new MyReversi(20, 20);
+
+			foreach (var color in new[] { Black, White, Blue, Red })
+			{
+				Assert.NotNull(board.getPoint(color, 399));
+				Assert.Null(board.getPoint(color, 400));
+			}
+			Assert.NotNull(board.getHistory(399));
+			Assert.Null(board.getHistory(400));
+		}
+
+		[Fact]
+		public void MoveLeftFromALargerBoardIsRefused()
+		{
+			var board = new MyReversi(10, 20);
+			board.setMasuStsForcibly(Black, 6, 5);
+			board.setMasuStsForcibly(White, 7, 5);
+			board.setMasuStsForcibly(None, 8, 5);
+			board.AnalysisReversi(0, 0, 0, 0);
+			Assert.NotEqual(0, board.getMasuStsEna(Black, 8, 5));
+
+			board.setMasuCnt(8);
+
+			Assert.Equal(0, board.getMasuStsEna(Black, 8, 5));
+			Assert.Equal(-1, board.setMasuSts(Black, 8, 5));
+			Assert.Equal(0, board.getHistoryCnt());
+		}
+
+		[Fact]
+		public void TheLargestBoardSizeIsAllowed()
+		{
+			var board = new MyReversi(8, 20);
+
+			Assert.Equal(0, board.setMasuCnt(20));
+			Assert.Equal(20, board.mMasuCnt);
+			Assert.Equal(-1, board.setMasuCnt(21));
+			Assert.Equal(20, board.mMasuCnt);
+		}
+
 		[Fact]
 		public void GameEndsWhenNoColorCanMove()
 		{

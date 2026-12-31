@@ -410,6 +410,56 @@ namespace Reversi4colorWpf
 		}
 
 		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				プレイヤー3の色クリック
+		///	@fn				void pictureBoxPlayerColor3_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+		///	@param[in]		object sender
+		///	@param[in]		MouseButtonEventArgs e
+		///	@return			ありません
+		///	@author			Yuta Yoshinaga
+		///	@date			2017.10.20
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void pictureBoxPlayerColor3_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+		{
+			// ColorDialogクラスのインスタンスを作成
+			System.Windows.Forms.ColorDialog cd = new System.Windows.Forms.ColorDialog();
+			// はじめに選択されている色を設定
+			SolidColorBrush work = (SolidColorBrush)pictureBoxPlayerColor3.Background;
+			cd.Color = System.Drawing.Color.FromArgb(work.Color.A,work.Color.R,work.Color.G,work.Color.B);
+			// ダイアログを表示する
+			if (cd.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+			{
+				// 選択された色の取得
+				pictureBoxPlayerColor3.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(cd.Color.A,cd.Color.R,cd.Color.G,cd.Color.B));
+			}
+		}
+
+		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				プレイヤー4の色クリック
+		///	@fn				void pictureBoxPlayerColor4_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+		///	@param[in]		object sender
+		///	@param[in]		MouseButtonEventArgs e
+		///	@return			ありません
+		///	@author			Yuta Yoshinaga
+		///	@date			2017.10.20
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void pictureBoxPlayerColor4_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+		{
+			// ColorDialogクラスのインスタンスを作成
+			System.Windows.Forms.ColorDialog cd = new System.Windows.Forms.ColorDialog();
+			// はじめに選択されている色を設定
+			SolidColorBrush work = (SolidColorBrush)pictureBoxPlayerColor4.Background;
+			cd.Color = System.Drawing.Color.FromArgb(work.Color.A,work.Color.R,work.Color.G,work.Color.B);
+			// ダイアログを表示する
+			if (cd.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+			{
+				// 選択された色の取得
+				pictureBoxPlayerColor4.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(cd.Color.A,cd.Color.R,cd.Color.G,cd.Color.B));
+			}
+		}
+
+		////////////////////////////////////////////////////////////////////////////////
 		///	@brief			背景の色クリック
 		///	@fn				void pictureBoxBackGroundColor_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
 		///	@param[in]		object sender
