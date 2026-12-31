@@ -16,7 +16,6 @@ $settings = Join-Path $env:ProgramData 'Y.Y Magic\Reversi4colorWpf\AppSetting.xm
 $shortcuts = @('Programs', 'Desktop' | ForEach-Object { Join-Path ([Environment]::GetFolderPath($_)) "$name.lnk" })
 $sources = @{
   "$name.exe" = Join-Path $root "artifacts/app/$name.exe"
-  "$name.exe.config" = Join-Path $root "artifacts/app/$name.exe.config"
   'LICENSE' = Join-Path $root 'LICENSE'
 }
 # The uninstaller runs from another folder, so the path of its log must be absolute.
@@ -67,6 +66,7 @@ Invoke-Setup $OldInstaller 'install.log'
 Assert-Installed $OldVersion
 # The update must replace the old files, and must not add a second entry.
 Set-Content $exe 'old'
+# 1.x had it; Assert-Installed proves the update removes it.
 Set-Content "$exe.config" 'old'
 Invoke-Setup $Installer 'update.log'
 Assert-Installed $Version

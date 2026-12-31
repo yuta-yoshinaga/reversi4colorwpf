@@ -22,7 +22,9 @@ try {
   if (-not $process.WaitForExit(10000)) { throw 'smoke-app: the window did not close' }
   Get-Content $stdout | ForEach-Object { "app: $_" }
   # A message from one of these means that the window or the files of the app failed.
-  $startupErrors = @(Get-Content $stdout | Where-Object { $_ -match '^(MainWindow\(|SaveXmlFile\(|SaveGame\()' })
+  $lines = @(Get-Content $stdout)
+  if (-not ($lines | Where-Object { $_ -like 'Window_SizeChanged()*' })) { throw 'smoke-app: no Window_SizeChanged() output was captured' }
+  $startupErrors = @($lines | Where-Object { $_ -match '^(MainWindow\(|SaveXmlFile\(|SaveGame\()' })
   if ($startupErrors.Count -gt 0) { throw "smoke-app: startup exception: $($startupErrors -join [Environment]::NewLine)" }
   Write-Output "smoke-app: ok (window '$($process.MainWindowTitle)')"
 } finally {

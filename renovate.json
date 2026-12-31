@@ -10,21 +10,23 @@
   "vulnerabilityAlerts": { "enabled": false },
   "packageRules": [
     {
-      "description": "Small updates arrive as one PR",
+      "description": "Small updates arrive as one PR and are merged when the required checks pass",
       "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
       "groupName": "non-major updates",
-      "groupSlug": "non-major"
+      "groupSlug": "non-major",
+      "automerge": true
     },
     {
-      "description": "This workflow runs only on a production release, so no PR check tries it",
+      "description": "This workflow runs only on a production release, so no PR check tries it: merge by hand",
       "matchFileNames": [".github/workflows/release-tag.yml"],
       "groupName": "release actions",
-      "groupSlug": "release-actions"
+      "groupSlug": "release-actions",
+      "automerge": false
     },
     {
-      "description": "Keep this package on a .NET Framework 4.6.1 compatible version",
-      "matchPackageNames": ["Microsoft.NETFramework.ReferenceAssemblies"],
-      "enabled": false
+      "description": "Only .NET versions with long-term support. A new one needs a higher TargetFramework in every project, which dotnet-version.test.sh demands",
+      "matchDepNames": ["dotnet-sdk"],
+      "allowedVersions": "/^(10|12|14|16|18)\\./"
     }
   ]
 }
