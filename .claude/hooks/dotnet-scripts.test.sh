@@ -2,11 +2,16 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd); TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/repo/scripts" "$TMP/bin"; cp "$ROOT/scripts/dotnet.sh" "$ROOT/scripts/test.sh" "$ROOT/scripts/lint.sh" "$TMP/repo/scripts/"
+printf '{\n  "sdk": {\n    "version": "77.0.123",\n    "rollForward": "latestFeature"\n  }\n}\n' >"$TMP/repo/global.json"
 cat >"$TMP/bin/dotnet" <<'D'
 #!/usr/bin/env bash
-if [[ ${1:-} == --list-sdks ]]; then printf '%s\n' "${SDK_LIST:-10.0.405 [/fake]}"; exit 0; fi
+# The real one fails here when no installed SDK fits global.json of the current folder.
+if [[ ${1:-} == --version ]]; then
+  [[ -f global.json ]] || { echo 'not in the repository' >&2; exit 1; }
+  [[ -z ${NO_SDK:-} ]] || exit 155
+  echo 10.0.405; exit 0
+fi
 printf '%s\n' "$*" >>"$LOG"
-if [[ ${1:-} == --version ]]; then echo '10.0.405'; exit 0; fi
 r=; while (($#)); do if [[ $1 == --results-directory ]]; then r=$2; shift 2; else shift; fi; done
 [[ -n $r ]] || exit "${RC:-0}"
 mkdir -p "$r"; case ${MODE:-ok} in none) exit 0;; zero) n=0;p=0;; failed) n=2;p=1;; *) n=2;p=2;; esac
@@ -35,27 +40,30 @@ grep -q '^tests: 2 passed$' "$TMP/out"; grep -q -- '--filter FullyQualifiedName~
 : >"$LOG"; rc=0; env RC=7 bash "$TMP/repo/scripts/lint.sh" >"$TMP/out" 2>&1 || rc=$?
 [[ $rc == 7 ]] || { echo "FAIL lint returned $rc instead of 7"; exit 1; }
 ! grep -q '^build ' "$LOG" || { echo 'FAIL lint builds after the preparation failed'; exit 1; }
-SDK_LIST='10.0.405 [/fake]' bash "$TMP/repo/scripts/dotnet.sh" --version >"$TMP/out"
-grep -q '^--version$' "$LOG" || { echo 'FAIL host dotnet not selected for 10.0 SDK'; exit 1; }
+# The host is asked in the repository, wherever the command is started.
+: >"$LOG"; (cd "$TMP" && bash repo/scripts/dotnet.sh build x) >"$TMP/out"
+grep -q '^build x$' "$LOG" || { echo 'FAIL host dotnet not selected although its SDK fits'; exit 1; }
 : >"$LOG"
-SDK_LIST='3.1.426 [/fake]' bash "$TMP/repo/scripts/dotnet.sh" build >"$TMP/out" & sdk_pid=$!
+NO_SDK=1 bash "$TMP/repo/scripts/dotnet.sh" build >"$TMP/out" & sdk_pid=$!
 await_docker; kill -TERM "$sdk_pid" 2>/dev/null || :; wait "$sdk_pid" 2>/dev/null || :
-grep -q '^kill reversi4colorwpf-dotnet-' "$LOG" || { echo 'FAIL docker not selected for 3.1-only SDK'; exit 1; }
-grep -q 'mcr.microsoft.com/dotnet/sdk:10.0' "$LOG" || { echo 'FAIL default Docker SDK image is not 10.0'; exit 1; }
-: >"$LOG"
-SDK_LIST='9.10.0 [/fake]' bash "$TMP/repo/scripts/dotnet.sh" build >"$TMP/out" & sdk_pid=$!
-await_docker; kill -TERM "$sdk_pid" 2>/dev/null || :; wait "$sdk_pid" 2>/dev/null || :
-grep -q '^kill reversi4colorwpf-dotnet-' "$LOG" || { echo 'FAIL docker selected for non-leading 10.0 SDK'; exit 1; }
+grep -q '^kill reversi4colorwpf-dotnet-' "$LOG" || { echo 'FAIL docker not selected without a fitting SDK'; exit 1; }
+grep -q 'mcr.microsoft.com/dotnet/sdk:77.0.123 dotnet build' "$LOG" || { echo 'FAIL the Docker image is not the SDK of global.json'; cat "$LOG"; exit 1; }
+cp "$TMP/repo/global.json" "$TMP/global.json"; echo '{}' >"$TMP/repo/global.json"; : >"$LOG"
+runfail env NO_SDK=1 bash "$TMP/repo/scripts/dotnet.sh" build
+! grep -q '^run ' "$LOG" || { echo 'FAIL docker started without a version'; exit 1; }
+grep -q 'global.json' "$TMP/out" || { echo 'FAIL a missing version is not explained'; exit 1; }
+cp "$TMP/global.json" "$TMP/repo/global.json"
 mkdir -p "$TMP/no-docker"
 ln -s "$TMP/bin/dotnet" "$TMP/no-docker/dotnet"
 ln -s /bin/bash "$TMP/no-docker/bash"
 ln -s /usr/bin/grep "$TMP/no-docker/grep"
+ln -s "$(command -v sed)" "$TMP/no-docker/sed"
 ln -s /usr/bin/dirname "$TMP/no-docker/dirname"
-rc=0; PATH="$TMP/no-docker" SDK_LIST='3.1.426 [/fake]' bash "$TMP/repo/scripts/dotnet.sh" build >"$TMP/out" 2>&1 || rc=$?
-[[ $rc == 127 ]] && grep -q 'host dotnet does not have a 10.0 SDK' "$TMP/out" || { echo 'FAIL missing docker did not explain SDK fallback'; cat "$TMP/out"; exit 1; }
+rc=0; PATH="$TMP/no-docker" NO_SDK=1 bash "$TMP/repo/scripts/dotnet.sh" build >"$TMP/out" 2>&1 || rc=$?
+[[ $rc == 127 ]] && grep -q 'no SDK that fits global.json' "$TMP/out" || { echo 'FAIL missing docker did not explain SDK fallback'; cat "$TMP/out"; exit 1; }
 # Without any dotnet. The machine may have a real one, so the search path holds only the needed tools.
 mkdir -p "$TMP/no-dotnet"; ln -s "$TMP/bin/docker" "$TMP/no-dotnet/docker"
-for tool in bash dirname grep id mkdir sleep; do ln -s "$(command -v "$tool")" "$TMP/no-dotnet/$tool"; done
+for tool in bash dirname grep id mkdir sed sleep; do ln -s "$(command -v "$tool")" "$TMP/no-dotnet/$tool"; done
 : >"$LOG"
 PATH="$TMP/no-dotnet" XDG_CACHE_HOME="$TMP/cache" bash "$TMP/repo/scripts/dotnet.sh" build >"$TMP/out" & pid=$!; await_docker; kill -TERM "$pid"
 for _ in {1..40}; do kill -0 "$pid" 2>/dev/null || break; sleep .1; done

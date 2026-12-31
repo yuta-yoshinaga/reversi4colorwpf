@@ -31,7 +31,7 @@ Windows で遊べる 4 色リバーシ
 
 ## Usage
 ### Download
-[最新リリース](https://github.com/yuta-yoshinaga/reversi4colorwpf/releases/latest) から `Reversi4ColorWpf-Setup-x.y.z.exe` をダウンロードして実行してください。管理者権限は不要です。.NET Framework 4.6.1 以降が必要です。署名がないため「Windows によって PC が保護されました」と表示された場合は、「詳細情報」から「実行」を選んでください。アンインストールは Windows の設定の「アプリ」から行えます。設定と戦績、途中の対局は `%ProgramData%\Y.Y Magic\Reversi4colorWpf` に残ります。
+[最新リリース](https://github.com/yuta-yoshinaga/reversi4colorwpf/releases/latest) から `Reversi4ColorWpf-Setup-x.y.z.exe` をダウンロードして実行してください。管理者権限は不要です。Windows 10 version 1607 以降の 64 bit 版が必要です。.NET のインストールは不要です。署名がないため「Windows によって PC が保護されました」と表示された場合は、「詳細情報」から「実行」を選んでください。アンインストールは Windows の設定の「アプリ」から行えます。設定と戦績、途中の対局は `%ProgramData%\Y.Y Magic\Reversi4colorWpf` に残ります。
 インストールせずに使う場合は、`Reversi4ColorWpf-x.y.z.zip` を展開して `Reversi4ColorWpf.exe` を実行してください。
 
 ### Install
@@ -42,7 +42,7 @@ cd reversi4colorwpf
 
 ### Test
 
-Linux では Docker または .NET SDK 10 が必要です。
+ビルドには .NET 10 SDK が必要です。Linux では Docker または .NET 10 SDK を使います。
 
 ```sh
 bash scripts/lint.sh

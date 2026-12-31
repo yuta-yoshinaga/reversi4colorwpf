@@ -18,6 +18,10 @@ DefaultDirName={autopf}\Reversi4ColorWpf
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+; The app is self-contained and runs on supported 64-bit Windows 10 and later.
+ArchitecturesAllowed=x64compatible
+; Windows 10 version 1607 is the minimum supported release.
+MinVersion=10.0.14393
 SetupIconFile=..\Reversi4ColorWpf\favicon.ico
 UninstallDisplayIcon={app}\Reversi4ColorWpf.exe
 OutputDir=..\artifacts\installer
@@ -35,8 +39,11 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
 
 [Files]
 Source: "..\artifacts\app\Reversi4ColorWpf.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\artifacts\app\Reversi4ColorWpf.exe.config"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+
+; Remove the configuration file shipped by 1.x during upgrades.
+[InstallDelete]
+Type: files; Name: "{app}\Reversi4ColorWpf.exe.config"
 
 [Icons]
 Name: "{autoprograms}\Reversi4ColorWpf"; Filename: "{app}\Reversi4ColorWpf.exe"
@@ -46,14 +53,6 @@ Name: "{autodesktop}\Reversi4ColorWpf"; Filename: "{app}\Reversi4ColorWpf.exe"; 
 Filename: "{app}\Reversi4ColorWpf.exe"; Description: "{cm:LaunchProgram,Reversi4ColorWpf}"; Flags: nowait postinstall skipifsilent
 
 [Code]
-// The app needs .NET Framework 4.6.1, which older versions of Windows 10 do not have.
-function InitializeSetup(): Boolean;
-begin
-  Result := IsDotNetInstalled(net461, 0);
-  if not Result then
-    SuppressibleMsgBox(FmtMessage(SetupMessage(msgWinVersionTooLowError), ['.NET Framework', '4.6.1']), mbCriticalError, MB_OK, IDOK);
-end;
-
 // Windows may release the lock of the executable shortly after the app exits, so wait about 3 seconds.
 function IsAppLocked(AppPath: string): Boolean;
 var

@@ -2,13 +2,13 @@
 
 ## Overview
 
-Reversi4ColorWpf is a four-color Reversi game for WPF on .NET Framework 4.6.1. Black is player 1, white is player 2, blue is player 3, and red is player 4. There is no web server.
+Reversi4ColorWpf is a four-color Reversi game for WPF on .NET 10. Black is player 1, white is player 2, blue is player 3, and red is player 4. There is no web server.
 
 ## Required tools
 
-- Docker, or a host .NET SDK 10. `scripts/dotnet.sh` uses the host only when `dotnet --list-sdks` reports a 10.0 SDK; otherwise it uses the SDK 10.0 Docker image.
+- Docker, or a host .NET 10 SDK. `global.json` is the only place that names the SDK version; `scripts/dotnet.sh` uses the host only when it fits that file, otherwise it uses the matching Docker image.
 - Bash, Python 3, jq, and git for repository scripts and hooks.
-- Windows with Visual Studio is required to run the application or build distributable application binaries. Inno Setup 6 on Windows is required to build the installer. Linux `dotnet build` of the solution or `Reversi4ColorWpf.csproj` fails because it is a .NET Framework WPF project.
+- Windows 10 version 1607 or later, 64 bit, is required to run the self-contained app. .NET does not need to be installed. Visual Studio is not required; Inno Setup 6 on Windows is required to build the installer.
 
 ## Commands
 
@@ -26,8 +26,8 @@ scripts/shared-hooks.sh check
 
 - `Reversi4ColorWpf/Model/` contains the game model. `MyReversi` owns the board, legal moves, counts, and history; `ReversiPlay` runs turn and CPU play; `ReversiSearch` searches CPU moves, `ReversiCursor` tracks keyboard selection, and `ReversiTheme` defines display themes; `ReversiSetting` stores game and display settings; `ReversiRecord` and `ReversiSave` store CPU results and unfinished games in `Record.xml` and `Save.xml` next to `AppSetting.xml`; `ReversiConst` defines game constants; `ReversiPoint` stores board coordinates; `ReversiHistory` stores a move and its color; `ReversiAnz` stores move analysis; and `HslColor` converts HSL and RGB colors.
 - `MainWindow` is the game window and `SettingWindow` edits settings. `ReversiPlay` calls the window through the `viewMsgDlg`, `drawSingle`, `curColMsg`, `curStsMsg`, `moves`, `lastMove`, and `gameResult` delegates. Call `ReversiPlay` only from a `Task`; its lock is held while UI callbacks wait for the dispatcher.
-- `tools/WpfBuildCheck` is a compile check targeting `net461`. `Reversi4ColorWpf.Tests` links `Model/*.cs` and runs them on `net10.0`. Keep WPF types out of `Model/` and use C# 7.3 syntax supported by both targets.
-- Register every new `.cs`, `.xaml`, or `.resx` file manually in `Reversi4ColorWpf/Reversi4ColorWpf.csproj`; `project-files.test.sh` checks project registration.
+- `tools/WindowTest` builds the WPF app and exercises the real windows. `Reversi4ColorWpf.Tests` links `Model/*.cs` and runs on .NET 10. Keep WPF types out of `Model/`; use C# 14 without setting `LangVersion`. Raise all projects together at a new major .NET version; `.claude/hooks/dotnet-version.test.sh` checks this.
+- SDK default globs include source files; do not register files manually.
 - The namespace is `Reversi4colorWpf` (lowercase `c`), unlike the `Reversi4ColorWpf` directory and assembly name.
 
 ## Testing
@@ -39,12 +39,12 @@ Tests use xUnit in `Reversi4ColorWpf.Tests/`. Keep tests deterministic. Set boar
 1. Run `bash scripts/lint.sh` and `bash scripts/test.sh` for C# or XAML changes.
 2. Run the coverage gate for changes in `Model/`.
 3. Run `bash scripts/hooks-test.sh` for hook, workflow, or repository instruction changes.
-4. `scripts/try-windows.ps1` plays a few moves in the real window; its pictures are the `screen` artifact. Look at them after a change to the windows. Say so when a change to the forms was not tried by hand on Windows.
+4. `tools/WindowTest` plays a few moves in the real window; its pictures are the `screen` artifact. Look at them after a change to the windows. Say so when a change to the forms was not tried by hand on Windows.
 5. Review the diff for unintended files and confirm documented paths and commands exist.
 
 ## CI
 
-`.github/workflows/ci.yml` runs four jobs: Hook Tests, Lint, Tests, and Windows App. Windows App is the only one that builds the shipping `Reversi4ColorWpf.csproj` with `scripts/build-app.ps1`; `scripts/build-app.ps1 -Version` stamps the version into the executable. `scripts/smoke-app.ps1` checks only that its window opens. Windows App also builds the installer, and `scripts/test-installer.ps1` installs, updates, starts, and uninstalls it. That script runs only in CI because it changes Windows for the current user. It also runs `scripts/try-windows.ps1`, which plays a few moves in the real window; its pictures are the `screen` artifact. Look at them after a change to the windows. Its `app`, `installer`, and `screen` artifacts are retained for 14 days. `scripts/lint.sh` compiles the same sources on Linux as a stand-in. `develop` and `master` require these four jobs and the CodeQL checks (`Analyze (csharp, none)` and `CodeQL`) to pass. When a job is renamed, change the required checks in the branch protection and in `merge-gate.sh` too. `develop` also requires Build API Docs; do not require it on `master` because it does not run for pull requests targeting `master`. Administrators can still bypass them; do not do that without an explicit instruction.
+`.github/workflows/ci.yml` runs four jobs: Hook Tests, Lint, Tests, and Windows App. Windows App is the only one that publishes the self-contained `Reversi4ColorWpf.csproj` with `scripts/build-app.ps1`; `scripts/build-app.ps1 -Version` stamps the version into the executable. `scripts/smoke-app.ps1` checks only that its window opens. Windows App also builds the installer, and `scripts/test-installer.ps1` installs, updates, starts, and uninstalls it. That script runs only in CI because it changes Windows for the current user. It also runs `tools/WindowTest`, which plays a few moves in the real window; its pictures are the `screen` artifact. Look at them after a change to the windows. Its `app`, `installer`, and `screen` artifacts are retained for 14 days. `scripts/lint.sh` builds `tools/WindowTest` and the tests on Linux as a compile check. `develop` and `master` require these four jobs and the CodeQL checks (`Analyze (csharp, none)` and `CodeQL`) to pass. When a job is renamed, change the required checks in the branch protection and in `merge-gate.sh` too. `develop` also requires Build API Docs; do not require it on `master` because it does not run for pull requests targeting `master`. Administrators can still bypass them; do not do that without an explicit instruction.
 
 The default `GITHUB_TOKEN` permission is read-only. A workflow that writes must declare its own `permissions`. Dependabot opens security fixes. `renovate.json` configures the other updates (Mondays, against `develop`, never merged automatically) and works only while the Renovate app has access to this repository.
 

@@ -21,12 +21,17 @@ for name, value in {'AppName': 'Reversi4ColorWpf', 'UninstallDisplayName': 'Reve
                     'OutputBaseFilename': 'Reversi4ColorWpf-Setup-{#AppVersion}'}.items():
     assert setting(name) == value, (name, setting(name))
 files = [line for line in iss.splitlines() if line.startswith('Source:')]
-assert len(files) == 3 and all('ignoreversion' in line for line in files), files
-# The needed .NET version is the one the app targets.
-target = re.search(r'<TargetFrameworkVersion>v([0-9.]+)<', (root / 'Reversi4ColorWpf/Reversi4ColorWpf.csproj').read_text()).group(1)
-assert f"IsDotNetInstalled(net{target.replace('.', '')}, 0)" in iss and f"'{target}'" in iss, target
+assert len(files) == 2 and all('ignoreversion' in line for line in files), files
+# The exe holds .NET itself, so nothing has to be installed before. It is an x64 program.
+assert 'IsDotNetInstalled' not in iss
+assert setting('ArchitecturesAllowed') == 'x64compatible'
+assert setting('MinVersion') == '10.0.14393'
+# This would move the entry in the list of apps and the folder away from those of 1.x.
+assert 'ArchitecturesInstallIn64BitMode' not in iss
+# 1.x had this file. It must go away with an update.
+assert re.search(r'^\[InstallDelete\]\nType: files; Name: "\{app\}\\Reversi4ColorWpf\.exe\.config"$', iss, re.M)
 
-steps = ['build-app.ps1', 'smoke-app.ps1', 'build-installer.ps1', 'test-installer.ps1', 'upload-artifact@']
+steps = ['setup-dotnet@', 'build-app.ps1', 'smoke-app.ps1', 'build-installer.ps1', 'test-installer.ps1', 'upload-artifact@']
 for name, needed in {'ci.yml': steps,
                      'release-tag.yml': ['github-tag-action@', *steps, 'download-artifact@', 'package-app.sh', 'release-action@']}.items():
     text = (root / '.github/workflows' / name).read_text()
@@ -36,6 +41,7 @@ for name, needed in {'ci.yml': steps,
     for line in text.splitlines():
         assert not (re.search(r'\.(ps1|sh)\b', line) and '${{' in line), (name, line)
 ci = (root / '.github/workflows/ci.yml').read_text()
+assert ci.index('smoke-app.ps1') < ci.index('tools/WindowTest') < ci.index('build-installer.ps1')
 assert '    name: Windows App\n' in ci, 'the branch protection requires a check of this name'
 release = (root / '.github/workflows/release-tag.yml').read_text()
 for part in ('dry_run: true', 'artifactErrorsFailBuild: true', 'immutableCreate: true', 'commit: ${{ github.sha }}'):
