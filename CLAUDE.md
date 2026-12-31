@@ -44,7 +44,7 @@ Tests use xUnit in `Reversi4ColorWpf.Tests/`. Keep tests deterministic. Set boar
 
 ## CI
 
-`.github/workflows/ci.yml` runs four jobs: Hook Tests, Lint, Tests, and Windows App. Windows App is the only one that builds the shipping `Reversi4ColorWpf.csproj` with `scripts/build-app.ps1`; `scripts/smoke-app.ps1` checks only that its window opens. Its `app` artifact is retained for 14 days. `scripts/lint.sh` compiles the same sources on Linux as a stand-in. `develop` and `master` require these four jobs and the CodeQL checks (`Analyze (csharp, none)` and `CodeQL`) to pass. When a job is renamed, change the required checks in the branch protection and in `merge-gate.sh` too. Administrators can still bypass them; do not do that without an explicit instruction.
+`.github/workflows/ci.yml` runs four jobs: Hook Tests, Lint, Tests, and Windows App. Windows App is the only one that builds the shipping `Reversi4ColorWpf.csproj` with `scripts/build-app.ps1`; `scripts/smoke-app.ps1` checks only that its window opens. Its `app` artifact is retained for 14 days. `scripts/lint.sh` compiles the same sources on Linux as a stand-in. `develop` and `master` require these four jobs and the CodeQL checks (`Analyze (csharp, none)` and `CodeQL`) to pass. When a job is renamed, change the required checks in the branch protection and in `merge-gate.sh` too. `develop` also requires Build API Docs; do not require it on `master` because it does not run for pull requests targeting `master`. Administrators can still bypass them; do not do that without an explicit instruction.
 
 The default `GITHUB_TOKEN` permission is read-only. A workflow that writes must declare its own `permissions`. Dependabot opens security fixes. `renovate.json` configures the other updates (Mondays, against `develop`, never merged automatically) and works only while the Renovate app has access to this repository.
 
@@ -54,7 +54,7 @@ The default `GITHUB_TOKEN` permission is read-only. A workflow that writes must 
 - `develop` is the default branch and the target for pull requests.
 - Pushes, pull requests, and merges require an explicit instruction in the current session.
 - A push to `master` creates a version tag without a `v` prefix and a GitHub Release (`.github/workflows/release-tag.yml`). Confirm a merge into `master` separately with the user. No pull request check tries this workflow. The release carries the zip made by `scripts/package-app.sh`; if the upload fails after the release was created, attach the files by hand with `gh release upload`, because a rerun makes no release.
-- GitHub Pages publishes committed Doxygen output from `docs/` on `master`. Do not edit `docs/` by hand.
+- `.github/workflows/api-docs.yml` generates API documentation from comments with `Doxygen/Doxyfile.doxy` and publishes it to https://yuta-yoshinaga.github.io/reversi4colorwpf/ on every push to `develop`; pull requests only generate it. Existing comments have many deficiencies, so warnings do not fail the build, but add explanations to new members. Do not commit `Doxygen/html/`. Files in `docs/` are old generated output and are no longer published.
 - Shared hooks are copies from `go_trumpcards`. Do not fix their copies here; use `scripts/shared-hooks.sh sync <SHA>` with the source commit.
 
 ## Commit message format
