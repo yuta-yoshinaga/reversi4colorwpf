@@ -76,4 +76,4 @@ Use Conventional Commits: `<type>[optional scope]: <description>`. Use a lowerca
 - Demonstrating that a test catches a regression: `.claude/skills/mutation-proof/SKILL.md`.
 - Reviewing tests for assertions that pass without checking behavior: `vacuous-test-hunter` agent.
 - C# development rules: `.claude/rules/csharp.md`.
-- Repository acceptance check: run `.claude/receipt-check.sh` directly.
+- Repository acceptance check: run `.claude/receipt-check.sh` directly. `dele-receipt` checks only Go and frontend changes, so it reports `ok` for broken C#.
