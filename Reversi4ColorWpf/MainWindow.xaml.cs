@@ -54,6 +54,7 @@ namespace Reversi4colorWpf
 		delegate void LastMoveMsgDelegate(int y, int x);
 		delegate void Reversi_ResizeEndDelegate(object sender, EventArgs e);
 
+		public ReversiUpdater mUpdater;
 		public ReversiSetting m_AppSettings;								//!< アプリ設定
 		public ReversiPlay m_ReversiPlay;									//!< リバーシ本体
 		private ReversiRecord m_Record = new ReversiRecord();				//!< 戦績
@@ -119,7 +120,7 @@ namespace Reversi4colorWpf
 
 		/// @brief アプリデータファイルのパスを取得します。
 		/// @fn string GetDataPath(string name)
-		private string GetDataPath(string name)
+		internal string GetDataPath(string name)
 		{
 			return System.IO.Path.Combine(System.Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Y.Y Magic\\Reversi4colorWpf", name);
 		}
@@ -186,6 +187,22 @@ namespace Reversi4colorWpf
 			this.m_Record.add(winner, player, level);
 			this.SaveXmlFile(this.GetDataPath("Record.xml"), this.m_Record);
 			Dispatcher.Invoke(new Action(this.UpdateWindowTitle));
+		}
+
+		/// @brief 更新の進み具合をタスクバーとタイトルに表示します。
+		/// @fn void ShowUpdateProgress(double value)
+		internal void ShowUpdateProgress(double value)
+		{
+			if (value < 0)
+			{
+				if (this.TaskbarItemInfo != null) this.TaskbarItemInfo.ProgressState = System.Windows.Shell.TaskbarItemProgressState.None;
+				this.UpdateWindowTitle();
+				return;
+			}
+			if (this.TaskbarItemInfo == null) this.TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
+			this.TaskbarItemInfo.ProgressState = System.Windows.Shell.TaskbarItemProgressState.Normal;
+			this.TaskbarItemInfo.ProgressValue = value;
+			this.Title = "Reversi - 更新をダウンロード中 " + (int)(value * 100) + "%";
 		}
 
 		/// @brief 現在の戦績をウィンドウタイトルに表示します。
@@ -748,7 +765,7 @@ namespace Reversi4colorWpf
 		private void btn_setting_Click(object sender, RoutedEventArgs e)
 		{
 			this.HideKeyboardCursor();
-			SettingWindow form = new SettingWindow(this.m_AppSettings.Clone());
+			SettingWindow form = new SettingWindow(this.m_AppSettings.Clone(), this.mUpdater);
 			form.Owner = this;
 			if (form.ShowDialog() == true) this.ApplySettings(form.mSetting);
 		}

@@ -40,6 +40,7 @@ namespace Reversi4colorWpf
 	{
 		#region メンバ変数
 		private ReversiSetting _mSetting;						//!< リバーシ設定クラス
+		private ReversiUpdater _updater;						//!< 更新の確認(試験ではnull)
 		#endregion
 
 		#region プロパティ
@@ -52,16 +53,19 @@ namespace Reversi4colorWpf
 
 		////////////////////////////////////////////////////////////////////////////////
 		///	@brief			コンストラクタ
-		///	@fn				SettingWindow(ReversiSetting mSetting)
+		///	@fn				SettingWindow(ReversiSetting mSetting, ReversiUpdater updater = null)
 		///	@return			ありません
 		///	@author			Yuta Yoshinaga
 		///	@date			2017.10.20
 		///
 		////////////////////////////////////////////////////////////////////////////////
-		public SettingWindow(ReversiSetting mSetting)
+		public SettingWindow(ReversiSetting mSetting, ReversiUpdater updater = null)
 		{
 			InitializeComponent();
 			this.mSetting = mSetting;
+			this._updater = updater;
+			this.groupBoxUpdate.IsEnabled = updater != null;
+			if (updater != null) this.checkBoxUpdateAuto.IsChecked = updater.getAuto();
 			for (int i = 0; i < ReversiTheme.Count; i++) this.comboBoxTheme.Items.Add(ReversiTheme.get(i).name);
 			this.reflectSettingForm();
 		}
@@ -512,6 +516,7 @@ namespace Reversi4colorWpf
 		private void buttonDefault_Click(object sender, RoutedEventArgs e)
 		{
 			mSetting.reset();
+			if (this._updater != null) this.checkBoxUpdateAuto.IsChecked = true;
 			this.reflectSettingForm();
 		}
 
@@ -528,7 +533,17 @@ namespace Reversi4colorWpf
 		private void buttonSave_Click(object sender, RoutedEventArgs e)
 		{
 			this.loadSettingForm();
+			if (this._updater != null) this._updater.setAuto(this.checkBoxUpdateAuto.IsChecked == true);
 			this.DialogResult = true;
+		}
+
+		/// @brief 新しい版を今すぐ確認します。
+		/// @fn void buttonUpdateCheck_Click(object sender, RoutedEventArgs e)
+		private async void buttonUpdateCheck_Click(object sender, RoutedEventArgs e)
+		{
+			this.buttonUpdateCheck.IsEnabled = false;
+			try { await this._updater.checkAsync(true); }
+			finally { this.buttonUpdateCheck.IsEnabled = true; }
 		}
 
 		////////////////////////////////////////////////////////////////////////////////

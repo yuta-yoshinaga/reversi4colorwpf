@@ -4,7 +4,9 @@ $ErrorActionPreference = 'Stop'
 $pattern = "^$([regex]::Escape($Title))( - |$)"
 $stdout = [System.IO.Path]::GetTempFileName()
 $process = $null
+$oldHttpsProxy = $env:HTTPS_PROXY
 try {
+  $env:HTTPS_PROXY = 'http://127.0.0.1:9'
   $process = Start-Process (Resolve-Path $Exe) -PassThru -RedirectStandardOutput $stdout
   $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
   do {
@@ -30,5 +32,6 @@ try {
 } finally {
   if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
   Remove-Item $stdout -Force -ErrorAction SilentlyContinue
+  if ($null -eq $oldHttpsProxy) { Remove-Item Env:HTTPS_PROXY -ErrorAction SilentlyContinue } else { $env:HTTPS_PROXY = $oldHttpsProxy }
 }
 exit 0
