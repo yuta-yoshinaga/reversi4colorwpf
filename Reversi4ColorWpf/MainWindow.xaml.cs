@@ -50,12 +50,19 @@ namespace Reversi4colorWpf
 		delegate void DrawSingleDelegate(int y, int x, int sts, int bk, string text);
 		delegate void CurColMsgDelegate(string text);
 		delegate void CurStsMsgDelegate(string text);
+		delegate void MovesMsgDelegate(string text, bool canUndo);
+		delegate void LastMoveMsgDelegate(int y, int x);
 		delegate void Reversi_ResizeEndDelegate(object sender, EventArgs e);
 
 		public ReversiSetting m_AppSettings;								//!< アプリ設定
 		public ReversiPlay m_ReversiPlay;									//!< リバーシ本体
 		private static System.Timers.Timer aTimer;							//!< タイマー
 		private System.Windows.Size oldSize;								//!< リサイズ前のサイズ
+		private int[,] drawSts = new int[ReversiConst.DEF_MASU_CNT_MAX_VAL, ReversiConst.DEF_MASU_CNT_MAX_VAL];	//!< 描いたステータス
+		private int[,] drawBk = new int[ReversiConst.DEF_MASU_CNT_MAX_VAL, ReversiConst.DEF_MASU_CNT_MAX_VAL];	//!< 描いた背景
+		private string[,] drawText = new string[ReversiConst.DEF_MASU_CNT_MAX_VAL, ReversiConst.DEF_MASU_CNT_MAX_VAL];	//!< 描いたテキスト
+		private int lastMoveY = -1;	//!< 最後に置いたコマのY座標
+		private int lastMoveX = -1;	//!< 最後に置いたコマのX座標
 
 		[System.Runtime.InteropServices.DllImport("gdi32.dll")]
 		public static extern bool DeleteObject(IntPtr hObject);				//!< gdi32.dllのDeleteObjectメソッドの使用を宣言する。
@@ -90,6 +97,8 @@ namespace Reversi4colorWpf
 				this.m_ReversiPlay.drawSingle = this.DrawSingle;
 				this.m_ReversiPlay.curColMsg = this.CurColMsg;
 				this.m_ReversiPlay.curStsMsg = this.CurStsMsg;
+				this.m_ReversiPlay.moves = this.MovesMsg;
+				this.m_ReversiPlay.lastMove = this.LastMoveMsg;
 				this.appInit();
 				Task newTask = new Task( () => { this.m_ReversiPlay.reset(); } );
 				newTask.Start();
@@ -247,9 +256,6 @@ namespace Reversi4colorWpf
 					this.grid_reversi_fields.RowDefinitions[i].Height = new GridLength(0.0, GridUnitType.Star);
 				}
 			}
-			Grid.SetColumnSpan(this.btn_reset, (this.m_AppSettings.mMasuCnt >> 1) - 0);
-			Grid.SetColumnSpan(this.btn_setting, (this.m_AppSettings.mMasuCnt >> 1) - 0);
-			Grid.SetColumn(this.btn_setting, (this.m_AppSettings.mMasuCnt >> 1) - 0);
 			this.grid_reversi_fields.Visibility = Visibility.Visible;
 		}
 
@@ -316,6 +322,22 @@ namespace Reversi4colorWpf
 		////////////////////////////////////////////////////////////////////////////////
 		public void DrawSingleLocal(int y, int x, int sts, int bk, string text)
 		{
+			if (y < 0 || x < 0 || y >= ReversiConst.DEF_MASU_CNT_MAX_VAL || x >= ReversiConst.DEF_MASU_CNT_MAX_VAL) return;
+			this.drawSts[y, x] = sts;
+			this.drawBk[y, x] = bk;
+			this.drawText[y, x] = text;
+			this.DrawSingleRaw(y, x, sts, bk, text);
+		}
+
+		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				コマ描画本体
+		///	@fn					void DrawSingleRaw(int y, int x, int sts, int bk, string text)
+		///	@param[in]		int y, int x, int sts, int bk, string text
+		///	@return			ありません
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void DrawSingleRaw(int y, int x, int sts, int bk, string text)
+		{
 			Canvas curPict = (Canvas) this.grid_reversi_fields.Children.Cast<UIElement>().First(e => Grid.GetRow(e) == y && Grid.GetColumn(e) == x);
 			if(
 				curPict != null
@@ -325,6 +347,7 @@ namespace Reversi4colorWpf
 				&& ((int)curPict.ActualHeight != 0)
 			)
 			{
+				curPict.Children.Clear();
 				// 描画先とするImageオブジェクトを作成する
 				Bitmap canvas = new Bitmap((int)curPict.ActualWidth, (int)curPict.ActualHeight);
 				// ImageオブジェクトのGraphicsオブジェクトを作成する
@@ -403,6 +426,14 @@ namespace Reversi4colorWpf
 				g.DrawRectangle(curPen1, 0, 0, (float)curPict.ActualWidth, (float)curPict.ActualHeight);
 				// 先に描いた四角に内接する楕円を黒で描く
 				if(curBru2 != null) g.FillEllipse(curBru2, 2, 2, (float)curPict.ActualWidth - 4, (float)curPict.ActualHeight - 4);
+				if (y == this.lastMoveY && x == this.lastMoveX && sts != ReversiConst.REVERSI_STS_NONE)
+				{
+					int markSize = Math.Max(2, Math.Min((int)curPict.ActualWidth, (int)curPict.ActualHeight) / 4);
+					int markX = ((int)curPict.ActualWidth - markSize) / 2;
+					int markY = ((int)curPict.ActualHeight - markSize) / 2;
+					using (System.Drawing.SolidBrush markBrush = new System.Drawing.SolidBrush(System.Drawing.Color.DarkOrange)) g.FillEllipse(markBrush, markX, markY, markSize, markSize);
+					using (System.Drawing.Pen markPen = new System.Drawing.Pen(System.Drawing.Color.White, 1F)) g.DrawEllipse(markPen, markX, markY, markSize, markSize);
+				}
 
 				if (text != null && text.Length != 0 && text != "0")
 				{
@@ -431,6 +462,11 @@ namespace Reversi4colorWpf
 				Canvas.SetLeft(img, 0);
 				Canvas.SetTop(img, 0);
 				curPict.Children.Add(img);
+				canvas.Dispose();
+				curPen1.Dispose();
+				curBru1.Dispose();
+				if (curBru2 != null) curBru2.Dispose();
+				curBru3.Dispose();
 			}
 		}
 
@@ -491,6 +527,75 @@ namespace Reversi4colorWpf
 		}
 
 		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				棋譜と待った可否を表示
+		///	@fn					void MovesMsg(string text, bool canUndo)
+		///	@param[in]		string text, bool canUndo	棋譜と待った可否
+		///	@return			ありません
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void MovesMsg(string text, bool canUndo)
+		{
+			Dispatcher.Invoke(new MovesMsgDelegate(this.MovesMsgLocal), text, canUndo);
+		}
+
+		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				棋譜と待った可否を画面へ反映
+		///	@fn					void MovesMsgLocal(string text, bool canUndo)
+		///	@param[in]		string text, bool canUndo	棋譜と待った可否
+		///	@return			ありません
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void MovesMsgLocal(string text, bool canUndo)
+		{
+			this.textBox_moves.Text = text;
+			this.textBox_moves.CaretIndex = this.textBox_moves.Text.Length;
+			this.textBox_moves.ScrollToHorizontalOffset(Double.MaxValue);
+			this.btn_undo.IsEnabled = canUndo;
+		}
+
+		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				最後に置いたコマの印を更新
+		///	@fn					void LastMoveMsg(int y, int x)
+		///	@param[in]		int y, int x	座標。-1 は印なし
+		///	@return			ありません
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void LastMoveMsg(int y, int x)
+		{
+			Dispatcher.Invoke(new LastMoveMsgDelegate(this.LastMoveMsgLocal), y, x);
+		}
+
+		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				最後に置いたコマの印を画面へ反映
+		///	@fn					void LastMoveMsgLocal(int y, int x)
+		///	@param[in]		int y, int x	座標。-1 は印なし
+		///	@return			ありません
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void LastMoveMsgLocal(int y, int x)
+		{
+			int oldY = this.lastMoveY;
+			int oldX = this.lastMoveX;
+			this.lastMoveY = y;
+			this.lastMoveX = x;
+			if (oldY >= 0 && oldX >= 0) this.DrawSingleRaw(oldY, oldX, this.drawSts[oldY, oldX], this.drawBk[oldY, oldX], this.drawText[oldY, oldX]);
+			if (y >= 0 && x >= 0) this.DrawSingleRaw(y, x, this.drawSts[y, x], this.drawBk[y, x], this.drawText[y, x]);
+		}
+
+		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				待ったクリック
+		///	@fn					void btn_undo_Click(object sender, RoutedEventArgs e)
+		///	@param[in]		object sender, RoutedEventArgs e	イベント引数
+		///	@return			ありません
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void btn_undo_Click(object sender, RoutedEventArgs e)
+		{
+			Task newTask = new Task(() => { this.m_ReversiPlay.undo(); });
+			newTask.Start();
+		}
+
+		////////////////////////////////////////////////////////////////////////////////
 		///	@brief			マスクリック
 		///	@fn				void pictureBox_Click(object sender, MouseButtonEventArgs e)
 		///	@param[in]		object sender
@@ -502,15 +607,22 @@ namespace Reversi4colorWpf
 		////////////////////////////////////////////////////////////////////////////////
 		private void pictureBox_Click(object sender, MouseButtonEventArgs e)
 		{
-
 			int Column = Grid.GetColumn((UIElement)sender);
 			int Row = Grid.GetRow((UIElement)sender);
+			this.PlaySquare(Row, Column);
+		}
 
-			Console.WriteLine("click y=" + Row + " x=" + Column);
-
-			Task newTask = new Task( () => { this.m_ReversiPlay.reversiPlay(Row, Column); } );
+		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				指定マスをプレイする
+		///	@fn					void PlaySquare(int y, int x)
+		///	@param[in]		int y, int x	座標
+		///	@return			ありません
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void PlaySquare(int y, int x)
+		{
+			Task newTask = new Task(() => { this.m_ReversiPlay.reversiPlay(y, x); });
 			newTask.Start();
-
 		}
 
 		////////////////////////////////////////////////////////////////////////////////
@@ -554,7 +666,8 @@ namespace Reversi4colorWpf
 			// *** フォームが必要なくなったところで、Disposeを呼び出す *** //
 			this.m_ReversiPlay.mSetting = this.m_AppSettings;
 			this.appInit();
-			Task newTask = new Task(() => { System.Threading.Thread.Sleep(500); this.m_ReversiPlay.reset(); });
+			this.UpdateLayout();
+			Task newTask = new Task(() => { this.m_ReversiPlay.reset(); });
 			newTask.Start();
 		}
 
@@ -582,8 +695,14 @@ namespace Reversi4colorWpf
 				oldSize.Width = curSize.Width;
 				oldSize.Height = curSize.Height;
 				this.appInit();
-				Task newTask = new Task( () => { this.m_ReversiPlay.drawUpdateForcibly(this.m_AppSettings.mAssist); } );
-				newTask.Start();
+				this.UpdateLayout();
+				for (int y = 0; y < this.m_AppSettings.mMasuCnt; y++)
+				{
+					for (int x = 0; x < this.m_AppSettings.mMasuCnt; x++)
+					{
+						if (this.drawText[y, x] != null) this.DrawSingleRaw(y, x, this.drawSts[y, x], this.drawBk[y, x], this.drawText[y, x]);
+					}
+				}
 			}
 		}
 
