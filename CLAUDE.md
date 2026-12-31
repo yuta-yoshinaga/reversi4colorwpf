@@ -47,7 +47,9 @@ Tests use xUnit in `Reversi4ColorWpf.Tests/`. Keep tests deterministic. Set boar
 
 ## CI
 
-`.github/workflows/ci.yml` runs four jobs: Hook Tests, Lint, Tests, and Windows Build. Windows Build is the only one that builds the shipping `Reversi4ColorWpf.csproj`; `scripts/lint.sh` compiles the same sources on Linux as a stand-in. When a job is renamed, change the required jobs in `merge-gate.sh` too.
+`.github/workflows/ci.yml` runs four jobs: Hook Tests, Lint, Tests, and Windows Build. Windows Build is the only one that builds the shipping `Reversi4ColorWpf.csproj`; `scripts/lint.sh` compiles the same sources on Linux as a stand-in. `develop` and `master` require these four jobs and the CodeQL checks (`Analyze (csharp, none)` and `CodeQL`) to pass. When a job is renamed, change the required checks in the branch protection and in `merge-gate.sh` too. Administrators can still bypass them; do not do that without an explicit instruction.
+
+The default `GITHUB_TOKEN` permission is read-only. A workflow that writes must declare its own `permissions`. Dependabot opens security fixes. `renovate.json` configures the other updates (Mondays, against `develop`, never merged automatically) and works only while the Renovate app has access to this repository.
 
 ## Git workflow
 
