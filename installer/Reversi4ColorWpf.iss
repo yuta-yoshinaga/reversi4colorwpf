@@ -1,4 +1,7 @@
 ; Built by scripts/build-installer.ps1 with Inno Setup 6. Keep this file in ASCII.
+#ifndef AppDir
+  #define AppDir "..\artifacts\app"
+#endif
 #ifndef AppVersion
   #error AppVersion must be supplied with /DAppVersion
 #endif
@@ -38,7 +41,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
 
 [Files]
-Source: "..\artifacts\app\Reversi4ColorWpf.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#AppDir}\Reversi4ColorWpf.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 ; Remove the configuration file shipped by 1.x during upgrades.
@@ -50,9 +53,16 @@ Name: "{autoprograms}\Reversi4ColorWpf"; Filename: "{app}\Reversi4ColorWpf.exe"
 Name: "{autodesktop}\Reversi4ColorWpf"; Filename: "{app}\Reversi4ColorWpf.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Reversi4ColorWpf.exe"; Description: "{cm:LaunchProgram,Reversi4ColorWpf}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Reversi4ColorWpf.exe"; Description: "{cm:LaunchProgram,Reversi4ColorWpf}"; Flags: nowait postinstall skipifsilent; Check: not IsUpdate
+Filename: "{app}\Reversi4ColorWpf.exe"; Flags: nowait; Check: IsUpdate
 
 [Code]
+// Released apps start the installer with /UPDATE=1 (Model/ReversiUpdater.cs), so this must keep working.
+function IsUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
 // Windows may release the lock of the executable shortly after the app exits, so wait about 3 seconds.
 function IsAppLocked(AppPath: string): Boolean;
 var
@@ -72,6 +82,23 @@ begin
     except
       // Still locked.
     end;
+  end;
+end;
+
+// This runs before [InstallDelete], so an update that cannot go on leaves the old version whole.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  AppPath: string;
+  Retry: Integer;
+begin
+  Result := '';
+  AppPath := ExpandConstant('{app}\Reversi4ColorWpf.exe');
+  if IsUpdate() and FileExists(AppPath) then
+  begin
+    for Retry := 1 to 10 do
+      if not IsAppLocked(AppPath) then
+        Exit;
+    Result := 'Reversi4ColorWpf is still running, so it was not updated. Close it and try again.';
   end;
 end;
 

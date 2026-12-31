@@ -13,5 +13,22 @@ namespace Reversi4colorWpf
     /// </summary>
     public partial class App : Application
     {
+        /// <summary>メイン画面を作成し、描画後に更新確認を始めます。</summary>
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+            MainWindow window = new MainWindow();
+            window.mUpdater = UpdateHost.Create(window);
+            // MainWindow内で始めると、ツールやWindowTestでもGitHubへ接続してしまいます。
+            EventHandler rendered = null;
+            rendered = (sender, args) =>
+            {
+                window.ContentRendered -= rendered;
+                _ = window.mUpdater.startAsync();
+            };
+            window.ContentRendered += rendered;
+            MainWindow = window;
+            window.Show();
+        }
     }
 }

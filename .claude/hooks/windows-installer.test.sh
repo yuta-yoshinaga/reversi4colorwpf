@@ -22,6 +22,21 @@ for name, value in {'AppName': 'Reversi4ColorWpf', 'UninstallDisplayName': 'Reve
     assert setting(name) == value, (name, setting(name))
 files = [line for line in iss.splitlines() if line.startswith('Source:')]
 assert len(files) == 2 and all('ignoreversion' in line for line in files), files
+assert files[0] == 'Source: "{#AppDir}\\Reversi4ColorWpf.exe"; DestDir: "{app}"; Flags: ignoreversion'
+run = [line for line in iss.splitlines() if line.startswith('Filename: "{app}\\Reversi4ColorWpf.exe";')]
+assert run == [
+    'Filename: "{app}\\Reversi4ColorWpf.exe"; Description: "{cm:LaunchProgram,Reversi4ColorWpf}"; Flags: nowait postinstall skipifsilent; Check: not IsUpdate',
+    'Filename: "{app}\\Reversi4ColorWpf.exe"; Flags: nowait; Check: IsUpdate',
+], run
+assert "ExpandConstant('{param:UPDATE|0}') = '1'" in iss
+assert 'function PrepareToInstall(var NeedsRestart: Boolean): String;' in iss
+updater = (root / 'Reversi4ColorWpf/Model/ReversiUpdater.cs').read_text()
+for literal in ('Reversi4ColorWpf-Setup-', '/UPDATE=1', 'https://api.github.com/repos/yuta-yoshinaga/reversi4colorwpf/releases/latest'):
+    assert literal in updater, literal
+host = (root / 'Reversi4ColorWpf/UpdateHost.cs').read_text()
+assert '{F6CB04A9-C8FC-4D18-A350-EAE64E2397D7}_is1' in host
+release_workflow = (root / '.github/workflows/release-tag.yml').read_text()
+assert "tag_prefix: ''" in release_workflow
 # The exe holds .NET itself, so nothing has to be installed before. It is an x64 program.
 assert 'IsDotNetInstalled' not in iss
 assert setting('ArchitecturesAllowed') == 'x64compatible'
@@ -40,6 +55,11 @@ for name, needed in {'ci.yml': steps,
     # Expressions in a script could run a crafted version as code.
     for line in text.splitlines():
         assert not (re.search(r'\.(ps1|sh)\b', line) and '${{' in line), (name, line)
+for workflow_name in ('ci.yml', 'release-tag.yml'):
+    workflow_text = (root / '.github/workflows' / workflow_name).read_text()
+    assert './scripts/build-app.ps1 -Version 99.0.0 -OutDir artifacts/next/app' in workflow_text, workflow_name
+    assert './scripts/build-installer.ps1 -Version 99.0.0 -AppDir artifacts/next/app -OutDir artifacts/next/installer' in workflow_text, workflow_name
+    assert '-NextInstaller artifacts/next/installer/Reversi4ColorWpf-Setup-99.0.0.exe' in workflow_text, workflow_name
 ci = (root / '.github/workflows/ci.yml').read_text()
 assert ci.index('smoke-app.ps1') < ci.index('tools/WindowTest') < ci.index('build-installer.ps1')
 assert '    name: Windows App\n' in ci, 'the branch protection requires a check of this name'
