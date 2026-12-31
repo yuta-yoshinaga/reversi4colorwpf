@@ -5,8 +5,16 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Reversi4colorWpf"
         mc:Ignorable="d"
-        Title="Reversi" Height="900" Width="700" SizeChanged="Window_SizeChanged">
-    <Grid x:Name="grid_reversi_fields">
+        Title="Reversi" Height="900" Width="700" MinWidth="400" MinHeight="480" SizeChanged="Window_SizeChanged" PreviewKeyDown="Window_PreviewKeyDown">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid x:Name="grid_reversi_fields" Grid.Row="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="2*"/>
             <RowDefinition Height="2*"/>
@@ -27,9 +35,6 @@
             <RowDefinition Height="2*"/>
             <RowDefinition Height="2*"/>
             <RowDefinition Height="2*"/>
-            <RowDefinition Height="2*"/>
-            <RowDefinition Height="1*"/>
-            <RowDefinition Height="1*"/>
             <RowDefinition Height="2*"/>
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
@@ -474,9 +479,14 @@
         <Canvas x:Name="canvas_x18_y19" Margin="0" Grid.Column="18" Grid.Row="19" MouseLeftButtonDown="pictureBox_Click"/>
         <Canvas x:Name="canvas_x19_y19" Margin="0" Grid.Column="19" Grid.Row="19" MouseLeftButtonDown="pictureBox_Click"/>
 
-        <Label x:Name="label_sts1" Content="Label" Margin="0" Grid.Row="20" Grid.ColumnSpan="20"/>
-        <Label x:Name="label_sts2" Content="Label" Margin="0" Grid.Row="21" Grid.ColumnSpan="20"/>
-        <Button x:Name="btn_reset" Grid.ColumnSpan="1" Content="RESET" Margin="0" Grid.Row="22" Click="btn_reset_Click"/>
-        <Button x:Name="btn_setting" Grid.ColumnSpan="1" Content="SETTING" Margin="0" Grid.Row="22" Grid.Column="1" Click="btn_setting_Click"/>
+        </Grid>
+        <Label x:Name="label_sts1" Content="Label" Grid.Row="1"/>
+        <Label x:Name="label_sts2" Content="Label" Grid.Row="2"/>
+        <TextBox x:Name="textBox_moves" Grid.Row="3" IsReadOnly="True" IsTabStop="False" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Hidden"/>
+        <UniformGrid Grid.Row="4" Rows="1">
+            <Button x:Name="btn_reset" Content="RESET" MinHeight="36" Click="btn_reset_Click"/>
+            <Button x:Name="btn_undo" Content="UNDO" MinHeight="36" IsEnabled="False" Click="btn_undo_Click"/>
+            <Button x:Name="btn_setting" Content="SETTING" MinHeight="36" Click="btn_setting_Click"/>
+        </UniformGrid>
     </Grid>
 </Window>

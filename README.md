@@ -1,12 +1,37 @@
 # Reversi4colorWPF
-リバーシアルゴリズムをC#で実装
+Windows で遊べる 4 色リバーシ
 
 ## Description
-リバーシのアルゴリズムをC#で実装したプロジェクトです。
+黒、白、青、赤の 4 色で対戦するリバーシです。C# と WPF で作っています。
+
+## Rules
+- プレイヤー 1（黒）、2（白）、3（青）、4（赤）の順に打ちます
+- 相手のコマを自分のコマで挟むと、自分の色になります。挟むコマは何色が混ざっていてもかまいません
+- 置ける場所がないプレイヤーの番は飛ばします
+- 誰も置けなくなったら終わりで、コマが一番多いプレイヤーの勝ちです。一番多いプレイヤーが 2 人以上なら引き分けです
+
+## Features
+- CPU 3 人との対戦と、1 台での 4 人対戦
+- CPU の強さは 4 段階です。「やや強い」と「強い」は、乱数で最後まで打つ試し打ちを繰り返して、勝率の高い手を選びます。CPU 対戦では、プレイヤー 1〜4 のどれになるかを選べます
+- 8×8 から 20×20 までの盤
+- 置ける場所を示すアシスト
+- コマ、マス、枠線の色と画面のテーマ、ゲームの速さ、終了時のアニメーションの変更
+- 待った（UNDO）、棋譜、最後に置いたコマの印
+- CPU の強さごとの戦績。待ったを使った対局は数えません
+- 途中で閉じても、次に起動したときに続きから再開
+
+### キーボード操作
+| キー | 動作 |
+| --- | --- |
+| 矢印キー | マスを選ぶ |
+| Enter、Space | 選んだマスに置く |
+| Esc | マスの選択をやめる |
+| Ctrl+Z | 待った |
+| F2 | 新しい対局 |
 
 ## Usage
 ### Download
-[最新リリース](https://github.com/yuta-yoshinaga/reversi4colorwpf/releases/latest) から `Reversi4ColorWpf-Setup-x.y.z.exe` をダウンロードして実行してください。管理者権限は不要です。.NET Framework 4.6.1 以降が必要です。署名がないため「Windows によって PC が保護されました」と表示された場合は、「詳細情報」から「実行」を選んでください。アンインストールは Windows の設定の「アプリ」から行えます。設定は `%ProgramData%\Y.Y Magic\Reversi4colorWpf` に残ります。
+[最新リリース](https://github.com/yuta-yoshinaga/reversi4colorwpf/releases/latest) から `Reversi4ColorWpf-Setup-x.y.z.exe` をダウンロードして実行してください。管理者権限は不要です。.NET Framework 4.6.1 以降が必要です。署名がないため「Windows によって PC が保護されました」と表示された場合は、「詳細情報」から「実行」を選んでください。アンインストールは Windows の設定の「アプリ」から行えます。設定と戦績、途中の対局は `%ProgramData%\Y.Y Magic\Reversi4colorWpf` に残ります。
 インストールせずに使う場合は、`Reversi4ColorWpf-x.y.z.zip` を展開して `Reversi4ColorWpf.exe` を実行してください。
 
 ### Install

@@ -62,6 +62,7 @@ namespace Reversi4colorWpf
 		{
 			InitializeComponent();
 			this.mSetting = mSetting;
+			for (int i = 0; i < ReversiTheme.Count; i++) this.comboBoxTheme.Items.Add(ReversiTheme.get(i).name);
 			this.reflectSettingForm();
 		}
 
@@ -87,24 +88,11 @@ namespace Reversi4colorWpf
 				radioButtonMode2.IsChecked = true;
 			}
 			// *** 現在のタイプ *** //
-			if(mSetting.mType == ReversiConst.DEF_TYPE_EASY)
-			{
-				radioButtonType1.IsChecked = true;
-				radioButtonType2.IsChecked = false;
-				radioButtonType3.IsChecked = false;
-			}
-			else if(mSetting.mType == ReversiConst.DEF_TYPE_NOR)
-			{
-				radioButtonType1.IsChecked = false;
-				radioButtonType2.IsChecked = true;
-				radioButtonType3.IsChecked = false;
-			}
-			else
-			{
-				radioButtonType1.IsChecked = false;
-				radioButtonType2.IsChecked = false;
-				radioButtonType3.IsChecked = true;
-			}
+			radioButtonType1.IsChecked = mSetting.mType == ReversiConst.DEF_TYPE_EASY;
+			radioButtonType2.IsChecked = mSetting.mType == ReversiConst.DEF_TYPE_NOR;
+			radioButtonType4.IsChecked = mSetting.mType == ReversiConst.DEF_TYPE_FAIR;
+			radioButtonType3.IsChecked = mSetting.mType == ReversiConst.DEF_TYPE_HARD;
+			comboBoxTheme.SelectedIndex = mSetting.mTheme >= 0 && mSetting.mTheme < ReversiTheme.Count ? mSetting.mTheme : 0;
 			// *** プレイヤーの色 *** //
 			if(mSetting.mPlayer == ReversiConst.REVERSI_STS_BLACK)
 			{
@@ -288,7 +276,8 @@ namespace Reversi4colorWpf
 			// *** 現在のタイプ *** //
 			if(radioButtonType1.IsChecked == true)			mSetting.mType = ReversiConst.DEF_TYPE_EASY;
 			else if(radioButtonType2.IsChecked == true)		mSetting.mType = ReversiConst.DEF_TYPE_NOR;
-			else											mSetting.mType = ReversiConst.DEF_TYPE_HARD;
+			else if(radioButtonType4.IsChecked == true)		mSetting.mType = ReversiConst.DEF_TYPE_FAIR;
+			else								mSetting.mType = ReversiConst.DEF_TYPE_HARD;
 			// *** プレイヤーの色 *** //
 			if(radioButtonPlayer1.IsChecked == true)		mSetting.mPlayer = ReversiConst.REVERSI_STS_BLACK;
 			else if(radioButtonPlayer2.IsChecked == true)	mSetting.mPlayer = ReversiConst.REVERSI_STS_WHITE;
@@ -357,6 +346,7 @@ namespace Reversi4colorWpf
 			mSetting.mBackGroundColor	= System.Drawing.Color.FromArgb(work.Color.A,work.Color.R,work.Color.G,work.Color.B);
 			work						= (SolidColorBrush)pictureBoxBorderColor.Background;
 			mSetting.mBorderColor		= System.Drawing.Color.FromArgb(work.Color.A,work.Color.R,work.Color.G,work.Color.B);
+			mSetting.mTheme = comboBoxTheme.SelectedIndex >= 0 && comboBoxTheme.SelectedIndex < ReversiTheme.Count ? comboBoxTheme.SelectedIndex : 0;
 		}
 
 		////////////////////////////////////////////////////////////////////////////////
@@ -538,7 +528,7 @@ namespace Reversi4colorWpf
 		private void buttonSave_Click(object sender, RoutedEventArgs e)
 		{
 			this.loadSettingForm();
-			this.Close();
+			this.DialogResult = true;
 		}
 
 		////////////////////////////////////////////////////////////////////////////////

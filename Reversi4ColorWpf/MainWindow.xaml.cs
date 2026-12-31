@@ -50,12 +50,21 @@ namespace Reversi4colorWpf
 		delegate void DrawSingleDelegate(int y, int x, int sts, int bk, string text);
 		delegate void CurColMsgDelegate(string text);
 		delegate void CurStsMsgDelegate(string text);
+		delegate void MovesMsgDelegate(string text, bool canUndo);
+		delegate void LastMoveMsgDelegate(int y, int x);
 		delegate void Reversi_ResizeEndDelegate(object sender, EventArgs e);
 
 		public ReversiSetting m_AppSettings;								//!< アプリ設定
 		public ReversiPlay m_ReversiPlay;									//!< リバーシ本体
+		private ReversiRecord m_Record = new ReversiRecord();				//!< 戦績
 		private static System.Timers.Timer aTimer;							//!< タイマー
 		private System.Windows.Size oldSize;								//!< リサイズ前のサイズ
+		private int[,] drawSts = new int[ReversiConst.DEF_MASU_CNT_MAX_VAL, ReversiConst.DEF_MASU_CNT_MAX_VAL];	//!< 描いたステータス
+		private int[,] drawBk = new int[ReversiConst.DEF_MASU_CNT_MAX_VAL, ReversiConst.DEF_MASU_CNT_MAX_VAL];	//!< 描いた背景
+		private string[,] drawText = new string[ReversiConst.DEF_MASU_CNT_MAX_VAL, ReversiConst.DEF_MASU_CNT_MAX_VAL];	//!< 描いたテキスト
+		private int lastMoveY = -1;	//!< 最後に置いたコマのY座標
+		private int lastMoveX = -1;	//!< 最後に置いたコマのX座標
+		private ReversiCursor keyboardCursor = new ReversiCursor();	//!< キーボードカーソル
 
 		[System.Runtime.InteropServices.DllImport("gdi32.dll")]
 		public static extern bool DeleteObject(IntPtr hObject);				//!< gdi32.dllのDeleteObjectメソッドの使用を宣言する。
@@ -74,24 +83,31 @@ namespace Reversi4colorWpf
 			oldSize.Width = 0;
 			oldSize.Height = 0;
 
-			System.IO.Directory.CreateDirectory(System.Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData) + "\\Y.Y Magic\\Reversi4colorWpf");
-			string setPath = System.Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData) + "\\Y.Y Magic\\Reversi4colorWpf\\" + "AppSetting.xml";
+			System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(this.GetDataPath("AppSetting.xml")));
+			string setPath = this.GetDataPath("AppSetting.xml");
 			try
 			{
-				this.m_AppSettings = this.LoadSettingXml(setPath);
+				this.m_AppSettings = this.LoadXmlFile<ReversiSetting>(setPath);
 				if(this.m_AppSettings == null)
 				{
 					this.m_AppSettings = new ReversiSetting();
-					this.SaveSettingXml(setPath,ref this.m_AppSettings);
+					this.SaveXmlFile(setPath, this.m_AppSettings);
 				}
+				this.m_Record = this.LoadXmlFile<ReversiRecord>(this.GetDataPath("Record.xml")) ?? new ReversiRecord();
+				ReversiSave save = this.LoadXmlFile<ReversiSave>(this.GetDataPath("Save.xml"));
 				this.m_ReversiPlay = new ReversiPlay();
 				this.m_ReversiPlay.mSetting = this.m_AppSettings;
 				this.m_ReversiPlay.viewMsgDlg = this.ViewMsgDlg;
 				this.m_ReversiPlay.drawSingle = this.DrawSingle;
 				this.m_ReversiPlay.curColMsg = this.CurColMsg;
 				this.m_ReversiPlay.curStsMsg = this.CurStsMsg;
+				this.m_ReversiPlay.moves = this.MovesMsg;
+				this.m_ReversiPlay.lastMove = this.LastMoveMsg;
+				this.m_ReversiPlay.gameResult = this.GameResultMsg;
+				this.applyTheme();
+				this.UpdateWindowTitle();
 				this.appInit();
-				Task newTask = new Task( () => { this.m_ReversiPlay.reset(); } );
+				Task newTask = new Task(() => { if (!this.m_ReversiPlay.restore(save)) this.m_ReversiPlay.reset(); });
 				newTask.Start();
 			}
 			catch (Exception ex)
@@ -99,6 +115,153 @@ namespace Reversi4colorWpf
 				System.Console.WriteLine("MainWindow(1) : " + ex.Message);
 				System.Console.WriteLine("MainWindow(1) : " + ex.StackTrace);
 			}
+		}
+
+		/// @brief アプリデータファイルのパスを取得します。
+		/// @fn string GetDataPath(string name)
+		private string GetDataPath(string name)
+		{
+			return System.IO.Path.Combine(System.Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Y.Y Magic\\Reversi4colorWpf", name);
+		}
+
+		/// @brief XMLファイルを読み込みます。
+		/// @fn T LoadXmlFile<T>(string path)
+		private T LoadXmlFile<T>(string path) where T : class
+		{
+			if (!File.Exists(path)) return null;
+			try
+			{
+				using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+				{
+					return (T)new XmlSerializer(typeof(T)).Deserialize(stream);
+				}
+			}
+			catch (Exception ex)
+			{
+				System.Console.WriteLine("LoadXmlFile() : " + ex.Message);
+				return null;
+			}
+		}
+
+		/// @brief XMLファイルを一時ファイル経由で保存します。
+		/// @fn void SaveXmlFile<T>(string path, T value)
+		private void SaveXmlFile<T>(string path, T value)
+		{
+			string temp = path + ".tmp";
+			try
+			{
+				using (FileStream stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+				{
+					new XmlSerializer(typeof(T)).Serialize(stream, value);
+				}
+				if (File.Exists(path)) File.Replace(temp, path, null);
+				else File.Move(temp, path);
+			}
+			catch (Exception ex)
+			{
+				System.Console.WriteLine("SaveXmlFile() : " + ex.Message);
+			}
+		}
+
+		/// @brief 対局の続きを保存し、続きが無ければ保存ファイルを削除します。
+		/// @fn void SaveGame()
+		private void SaveGame()
+		{
+			ReversiSave save = this.m_ReversiPlay.getSave();
+			if (save != null)
+			{
+				this.SaveXmlFile(this.GetDataPath("Save.xml"), save);
+				return;
+			}
+			try { File.Delete(this.GetDataPath("Save.xml")); }
+			catch (Exception ex) { System.Console.WriteLine("SaveGame() : " + ex.Message); }
+		}
+
+		/// @brief 対局結果を戦績に加えてタイトルを更新します。
+		/// @fn void GameResultMsg(int winner, int player, int level)
+		private void GameResultMsg(int winner, int player, int level)
+		{
+			this.SaveGame();
+			if (player == 0) return;
+			this.m_Record.add(winner, player, level);
+			this.SaveXmlFile(this.GetDataPath("Record.xml"), this.m_Record);
+			Dispatcher.Invoke(new Action(this.UpdateWindowTitle));
+		}
+
+		/// @brief 現在の戦績をウィンドウタイトルに表示します。
+		/// @fn void UpdateWindowTitle()
+		private void UpdateWindowTitle()
+		{
+			string[] names = { "弱い", "普通", "強い", "やや強い" };
+			int type = this.m_AppSettings.mType;
+			this.Title = this.m_AppSettings.mMode == ReversiConst.DEF_MODE_ONE && type >= 0 && type < names.Length
+				? "Reversi - " + names[type] + " " + this.m_Record.getWin(type) + "勝 " + this.m_Record.getDraw(type) + "分 " + this.m_Record.getLose(type) + "敗"
+				: "Reversi";
+		}
+
+		/// @brief 選択したテーマをウィンドウ部品に反映します。
+		/// @fn void applyTheme()
+		private void applyTheme()
+		{
+			if (this.m_AppSettings.mTheme == 0)
+			{
+				this.ClearValue(Window.BackgroundProperty);
+				this.label_sts1.ClearValue(Control.ForegroundProperty);
+				this.label_sts2.ClearValue(Control.ForegroundProperty);
+				this.textBox_moves.ClearValue(Control.BackgroundProperty);
+				this.textBox_moves.ClearValue(Control.ForegroundProperty);
+				Button[] defaults = { this.btn_reset, this.btn_undo, this.btn_setting };
+				foreach (Button button in defaults) { button.ClearValue(Control.BackgroundProperty); button.ClearValue(Control.ForegroundProperty); }
+				return;
+			}
+			ReversiTheme theme = ReversiTheme.get(this.m_AppSettings.mTheme);
+			SolidColorBrush background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(theme.window.A, theme.window.R, theme.window.G, theme.window.B));
+			SolidColorBrush text = new SolidColorBrush(System.Windows.Media.Color.FromArgb(theme.text.A, theme.text.R, theme.text.G, theme.text.B));
+			SolidColorBrush buttonBackground = new SolidColorBrush(System.Windows.Media.Color.FromArgb(theme.button.A, theme.button.R, theme.button.G, theme.button.B));
+			this.Background = background;
+			this.label_sts1.Foreground = text;
+			this.label_sts2.Foreground = text;
+			this.textBox_moves.Background = buttonBackground;
+			this.textBox_moves.Foreground = text;
+			Button[] buttons = { this.btn_reset, this.btn_undo, this.btn_setting };
+			foreach (Button button in buttons) { button.Background = buttonBackground; button.Foreground = text; }
+		}
+
+		/// @brief キー入力を処理します。
+		/// @fn bool HandleKey(Key key, ModifierKeys modifiers)
+		private bool HandleKey(Key key, ModifierKeys modifiers)
+		{
+			if (key == Key.Tab) { this.HideKeyboardCursor(); return false; }
+			if (key == Key.Escape) { this.HideKeyboardCursor(); return true; }
+			if (key == Key.Z && (modifiers & ModifierKeys.Control) == ModifierKeys.Control && this.btn_undo.IsEnabled) { this.btn_undo_Click(this.btn_undo, new RoutedEventArgs()); return true; }
+			if (key == Key.F2) { this.btn_reset_Click(this.btn_reset, new RoutedEventArgs()); return true; }
+			if (this.textBox_moves.IsKeyboardFocused) return false;
+			if (modifiers == ModifierKeys.None && (key == Key.Up || key == Key.Down || key == Key.Left || key == Key.Right))
+			{
+				this.MoveKeyboardCursor(key == Key.Up ? -1 : key == Key.Down ? 1 : 0, key == Key.Left ? -1 : key == Key.Right ? 1 : 0);
+				return true;
+			}
+			if (this.keyboardCursor.visible && (key == Key.Enter || key == Key.Space)) { this.PlaySquare(this.keyboardCursor.y, this.keyboardCursor.x); return true; }
+			return false;
+		}
+
+		/// @brief キーボードカーソルを移動して再描画します。
+		/// @fn void MoveKeyboardCursor(int dy, int dx)
+		private void MoveKeyboardCursor(int dy, int dx)
+		{
+			int oldY = this.keyboardCursor.y; int oldX = this.keyboardCursor.x; bool wasVisible = this.keyboardCursor.visible;
+			this.keyboardCursor.move(dy, dx, this.m_AppSettings.mMasuCnt);
+			if (wasVisible) this.DrawSingleRaw(oldY, oldX, this.drawSts[oldY, oldX], this.drawBk[oldY, oldX], this.drawText[oldY, oldX]);
+			this.DrawSingleRaw(this.keyboardCursor.y, this.keyboardCursor.x, this.drawSts[this.keyboardCursor.y, this.keyboardCursor.x], this.drawBk[this.keyboardCursor.y, this.keyboardCursor.x], this.drawText[this.keyboardCursor.y, this.keyboardCursor.x]);
+		}
+
+		/// @brief キーボードカーソルを隠して再描画します。
+		/// @fn void HideKeyboardCursor()
+		private void HideKeyboardCursor()
+		{
+			if (!this.keyboardCursor.visible) return;
+			int y = this.keyboardCursor.y; int x = this.keyboardCursor.x; this.keyboardCursor.hide();
+			this.DrawSingleRaw(y, x, this.drawSts[y, x], this.drawBk[y, x], this.drawText[y, x]);
 		}
 
 		////////////////////////////////////////////////////////////////////////////////
@@ -118,73 +281,6 @@ namespace Reversi4colorWpf
 				return Imaging.CreateBitmapSourceFromHBitmap(handle, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
 			}
 			finally { DeleteObject(handle); }
-		}
-
-		////////////////////////////////////////////////////////////////////////////////
-		///	@brief			設定XMLファイルロード
-		///	@fn				ReversiSetting LoadSettingXml(string path)
-		///	@param[in]		string path		設定XMLファイルパス
-		///	@return			ReversiSettingオブジェクトインスタンス
-		///	@author			Yuta Yoshinaga
-		///	@date			2017.10.20
-		///
-		////////////////////////////////////////////////////////////////////////////////
-		public ReversiSetting LoadSettingXml(string path)
-		{
-			ReversiSetting ret = null;
-			try
-			{
-				// *** XMLをReversiSettingオブジェクトに読み込む *** //
-				XmlSerializer serializer = new XmlSerializer(typeof(ReversiSetting));
-				ret = new ReversiSetting();
-
-				FileStream fsr = new FileStream(path, FileMode.Open);
-
-				// *** XMLファイルを読み込み、逆シリアル化（復元）する *** //
-				ret = (ReversiSetting)serializer.Deserialize(fsr);
-				fsr.Close();
-			}
-			catch (Exception ex)
-			{
-				System.Console.WriteLine("LoadSettingXml() : " + ex.Message);
-				System.Console.WriteLine("LoadSettingXml() : " + ex.StackTrace);
-				ret = null;
-			}
-			return ret;
-		}
-
-		////////////////////////////////////////////////////////////////////////////////
-		///	@brief			設定XMLファイルセーブ
-		///	@fn				int SaveSettingXml(string path,ReversiSetting appSet)
-		///	@param[in]		string path			設定XMLファイルパス
-		///	@param[out]		ReversiSetting appSet	設定XMLファイルオブジェクト
-		///	@return			0 : 成功 それ以外 : 失敗
-		///	@author			Yuta Yoshinaga
-		///	@date			2017.10.20
-		///
-		////////////////////////////////////////////////////////////////////////////////
-		public int SaveSettingXml(string path,ref ReversiSetting appSet)
-		{
-			int ret = 0;
-			try
-			{
-				// *** XMLをReversiSettingオブジェクトに読み込む *** //
-				XmlSerializer serializer = new XmlSerializer(typeof(ReversiSetting));
-
-				// *** カレントディレクトリに"AppSetting.xml"というファイルで書き出す *** //
-				FileStream fsw = new FileStream(path, FileMode.Create);
-
-				// *** オブジェクトをシリアル化してXMLファイルに書き込む *** //
-				serializer.Serialize(fsw, appSet);
-				fsw.Close();
-			}
-			catch (Exception exl)
-			{
-				System.Console.WriteLine("SaveSettingXml() : " + exl.Message);
-				System.Console.WriteLine("SaveSettingXml() : " + exl.StackTrace);
-				ret = -1;
-			}
-			return ret;
 		}
 
 		////////////////////////////////////////////////////////////////////////////////
@@ -247,9 +343,6 @@ namespace Reversi4colorWpf
 					this.grid_reversi_fields.RowDefinitions[i].Height = new GridLength(0.0, GridUnitType.Star);
 				}
 			}
-			Grid.SetColumnSpan(this.btn_reset, (this.m_AppSettings.mMasuCnt >> 1) - 0);
-			Grid.SetColumnSpan(this.btn_setting, (this.m_AppSettings.mMasuCnt >> 1) - 0);
-			Grid.SetColumn(this.btn_setting, (this.m_AppSettings.mMasuCnt >> 1) - 0);
 			this.grid_reversi_fields.Visibility = Visibility.Visible;
 		}
 
@@ -316,6 +409,22 @@ namespace Reversi4colorWpf
 		////////////////////////////////////////////////////////////////////////////////
 		public void DrawSingleLocal(int y, int x, int sts, int bk, string text)
 		{
+			if (y < 0 || x < 0 || y >= ReversiConst.DEF_MASU_CNT_MAX_VAL || x >= ReversiConst.DEF_MASU_CNT_MAX_VAL) return;
+			this.drawSts[y, x] = sts;
+			this.drawBk[y, x] = bk;
+			this.drawText[y, x] = text;
+			this.DrawSingleRaw(y, x, sts, bk, text);
+		}
+
+		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				コマ描画本体
+		///	@fn					void DrawSingleRaw(int y, int x, int sts, int bk, string text)
+		///	@param[in]		int y, int x, int sts, int bk, string text
+		///	@return			ありません
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void DrawSingleRaw(int y, int x, int sts, int bk, string text)
+		{
 			Canvas curPict = (Canvas) this.grid_reversi_fields.Children.Cast<UIElement>().First(e => Grid.GetRow(e) == y && Grid.GetColumn(e) == x);
 			if(
 				curPict != null
@@ -325,6 +434,7 @@ namespace Reversi4colorWpf
 				&& ((int)curPict.ActualHeight != 0)
 			)
 			{
+				curPict.Children.Clear();
 				// 描画先とするImageオブジェクトを作成する
 				Bitmap canvas = new Bitmap((int)curPict.ActualWidth, (int)curPict.ActualHeight);
 				// ImageオブジェクトのGraphicsオブジェクトを作成する
@@ -403,6 +513,18 @@ namespace Reversi4colorWpf
 				g.DrawRectangle(curPen1, 0, 0, (float)curPict.ActualWidth, (float)curPict.ActualHeight);
 				// 先に描いた四角に内接する楕円を黒で描く
 				if(curBru2 != null) g.FillEllipse(curBru2, 2, 2, (float)curPict.ActualWidth - 4, (float)curPict.ActualHeight - 4);
+				if (this.keyboardCursor.visible && y == this.keyboardCursor.y && x == this.keyboardCursor.x)
+				{
+					using (System.Drawing.Pen cursorPen = new System.Drawing.Pen(System.Drawing.Color.DarkOrange, Math.Max(2F, (float)Math.Min(curPict.ActualWidth, curPict.ActualHeight) / 12F))) g.DrawRectangle(cursorPen, 3, 3, (int)curPict.ActualWidth - 6, (int)curPict.ActualHeight - 6);
+				}
+				if (y == this.lastMoveY && x == this.lastMoveX && sts != ReversiConst.REVERSI_STS_NONE)
+				{
+					int markSize = Math.Max(2, Math.Min((int)curPict.ActualWidth, (int)curPict.ActualHeight) / 4);
+					int markX = ((int)curPict.ActualWidth - markSize) / 2;
+					int markY = ((int)curPict.ActualHeight - markSize) / 2;
+					using (System.Drawing.SolidBrush markBrush = new System.Drawing.SolidBrush(System.Drawing.Color.DarkOrange)) g.FillEllipse(markBrush, markX, markY, markSize, markSize);
+					using (System.Drawing.Pen markPen = new System.Drawing.Pen(System.Drawing.Color.White, 1F)) g.DrawEllipse(markPen, markX, markY, markSize, markSize);
+				}
 
 				if (text != null && text.Length != 0 && text != "0")
 				{
@@ -431,6 +553,11 @@ namespace Reversi4colorWpf
 				Canvas.SetLeft(img, 0);
 				Canvas.SetTop(img, 0);
 				curPict.Children.Add(img);
+				canvas.Dispose();
+				curPen1.Dispose();
+				curBru1.Dispose();
+				if (curBru2 != null) curBru2.Dispose();
+				curBru3.Dispose();
 			}
 		}
 
@@ -491,6 +618,76 @@ namespace Reversi4colorWpf
 		}
 
 		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				棋譜と待った可否を表示
+		///	@fn					void MovesMsg(string text, bool canUndo)
+		///	@param[in]		string text, bool canUndo	棋譜と待った可否
+		///	@return			ありません
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void MovesMsg(string text, bool canUndo)
+		{
+			this.SaveGame();
+			Dispatcher.Invoke(new MovesMsgDelegate(this.MovesMsgLocal), text, canUndo);
+		}
+
+		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				棋譜と待った可否を画面へ反映
+		///	@fn					void MovesMsgLocal(string text, bool canUndo)
+		///	@param[in]		string text, bool canUndo	棋譜と待った可否
+		///	@return			ありません
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void MovesMsgLocal(string text, bool canUndo)
+		{
+			this.textBox_moves.Text = text;
+			this.textBox_moves.CaretIndex = this.textBox_moves.Text.Length;
+			this.textBox_moves.ScrollToHorizontalOffset(Double.MaxValue);
+			this.btn_undo.IsEnabled = canUndo;
+		}
+
+		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				最後に置いたコマの印を更新
+		///	@fn					void LastMoveMsg(int y, int x)
+		///	@param[in]		int y, int x	座標。-1 は印なし
+		///	@return			ありません
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void LastMoveMsg(int y, int x)
+		{
+			Dispatcher.Invoke(new LastMoveMsgDelegate(this.LastMoveMsgLocal), y, x);
+		}
+
+		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				最後に置いたコマの印を画面へ反映
+		///	@fn					void LastMoveMsgLocal(int y, int x)
+		///	@param[in]		int y, int x	座標。-1 は印なし
+		///	@return			ありません
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void LastMoveMsgLocal(int y, int x)
+		{
+			int oldY = this.lastMoveY;
+			int oldX = this.lastMoveX;
+			this.lastMoveY = y;
+			this.lastMoveX = x;
+			if (oldY >= 0 && oldX >= 0) this.DrawSingleRaw(oldY, oldX, this.drawSts[oldY, oldX], this.drawBk[oldY, oldX], this.drawText[oldY, oldX]);
+			if (y >= 0 && x >= 0) this.DrawSingleRaw(y, x, this.drawSts[y, x], this.drawBk[y, x], this.drawText[y, x]);
+		}
+
+		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				待ったクリック
+		///	@fn					void btn_undo_Click(object sender, RoutedEventArgs e)
+		///	@param[in]		object sender, RoutedEventArgs e	イベント引数
+		///	@return			ありません
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void btn_undo_Click(object sender, RoutedEventArgs e)
+		{
+			Task newTask = new Task(() => { this.m_ReversiPlay.undo(); });
+			newTask.Start();
+		}
+
+		////////////////////////////////////////////////////////////////////////////////
 		///	@brief			マスクリック
 		///	@fn				void pictureBox_Click(object sender, MouseButtonEventArgs e)
 		///	@param[in]		object sender
@@ -502,15 +699,23 @@ namespace Reversi4colorWpf
 		////////////////////////////////////////////////////////////////////////////////
 		private void pictureBox_Click(object sender, MouseButtonEventArgs e)
 		{
-
+			this.HideKeyboardCursor();
 			int Column = Grid.GetColumn((UIElement)sender);
 			int Row = Grid.GetRow((UIElement)sender);
+			this.PlaySquare(Row, Column);
+		}
 
-			Console.WriteLine("click y=" + Row + " x=" + Column);
-
-			Task newTask = new Task( () => { this.m_ReversiPlay.reversiPlay(Row, Column); } );
+		////////////////////////////////////////////////////////////////////////////////
+		///	@brief				指定マスをプレイする
+		///	@fn					void PlaySquare(int y, int x)
+		///	@param[in]		int y, int x	座標
+		///	@return			ありません
+		///
+		////////////////////////////////////////////////////////////////////////////////
+		private void PlaySquare(int y, int x)
+		{
+			Task newTask = new Task(() => { this.m_ReversiPlay.reversiPlay(y, x); });
 			newTask.Start();
-
 		}
 
 		////////////////////////////////////////////////////////////////////////////////
@@ -542,19 +747,28 @@ namespace Reversi4colorWpf
 		////////////////////////////////////////////////////////////////////////////////
 		private void btn_setting_Click(object sender, RoutedEventArgs e)
 		{
-			System.IO.Directory.CreateDirectory(System.Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData) + "\\Y.Y Magic\\Reversi4colorWpf");
-			string setPath = System.Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData) + "\\Y.Y Magic\\Reversi4colorWpf\\" + "AppSetting.xml";
+			this.HideKeyboardCursor();
+			SettingWindow form = new SettingWindow(this.m_AppSettings.Clone());
+			form.Owner = this;
+			if (form.ShowDialog() == true) this.ApplySettings(form.mSetting);
+		}
 
-			SettingWindow form = new SettingWindow(this.m_AppSettings);
-			form.ShowDialog();
-
-			this.m_AppSettings = form.mSetting;
-			SaveSettingXml(setPath,ref this.m_AppSettings);
-
-			// *** フォームが必要なくなったところで、Disposeを呼び出す *** //
-			this.m_ReversiPlay.mSetting = this.m_AppSettings;
+		/// @brief 設定を保存して、必要に応じて新しい対局を開始します。
+		/// @fn void ApplySettings(ReversiSetting setting)
+		private void ApplySettings(ReversiSetting setting)
+		{
+			bool boardSizeChanged = this.m_AppSettings.mMasuCnt != setting.mMasuCnt;
+			if (boardSizeChanged) this.HideKeyboardCursor();
+			this.m_AppSettings = setting;
+			System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(this.GetDataPath("AppSetting.xml")));
+			this.SaveXmlFile(this.GetDataPath("AppSetting.xml"), this.m_AppSettings);
+			bool canContinue = this.m_ReversiPlay.canContinue(this.m_AppSettings);
+			if (!canContinue) this.m_ReversiPlay.mSetting = this.m_AppSettings;
+			this.UpdateWindowTitle();
+			this.applyTheme();
 			this.appInit();
-			Task newTask = new Task(() => { System.Threading.Thread.Sleep(500); this.m_ReversiPlay.reset(); });
+			this.UpdateLayout();
+			Task newTask = new Task(() => { if (canContinue) this.m_ReversiPlay.changeSetting(this.m_AppSettings); else this.m_ReversiPlay.reset(); });
 			newTask.Start();
 		}
 
@@ -582,8 +796,14 @@ namespace Reversi4colorWpf
 				oldSize.Width = curSize.Width;
 				oldSize.Height = curSize.Height;
 				this.appInit();
-				Task newTask = new Task( () => { this.m_ReversiPlay.drawUpdateForcibly(this.m_AppSettings.mAssist); } );
-				newTask.Start();
+				this.UpdateLayout();
+				for (int y = 0; y < this.m_AppSettings.mMasuCnt; y++)
+				{
+					for (int x = 0; x < this.m_AppSettings.mMasuCnt; x++)
+					{
+						if (this.drawText[y, x] != null) this.DrawSingleRaw(y, x, this.drawSts[y, x], this.drawBk[y, x], this.drawText[y, x]);
+					}
+				}
 			}
 		}
 
@@ -597,6 +817,13 @@ namespace Reversi4colorWpf
 		///	@date			2017.10.20
 		///
 		////////////////////////////////////////////////////////////////////////////////
+		/// @brief ウィンドウのキー入力を処理します。
+		/// @fn void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+		private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+		{
+			e.Handled = this.HandleKey(e.Key, Keyboard.Modifiers);
+		}
+
 		private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
 		{
 			System.Console.WriteLine("Window_SizeChanged() : ");
