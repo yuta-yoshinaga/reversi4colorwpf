@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd); TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-mkdir -p "$TMP/repo/scripts" "$TMP/bin"; cp "$ROOT/scripts/dotnet.sh" "$ROOT/scripts/test.sh" "$TMP/repo/scripts/"
+mkdir -p "$TMP/repo/scripts" "$TMP/bin"; cp "$ROOT/scripts/dotnet.sh" "$ROOT/scripts/test.sh" "$ROOT/scripts/lint.sh" "$TMP/repo/scripts/"
 cat >"$TMP/bin/dotnet" <<'D'
 #!/usr/bin/env bash
 if [[ ${1:-} == --list-sdks ]]; then printf '%s\n' "${SDK_LIST:-10.0.405 [/fake]}"; exit 0; fi
 printf '%s\n' "$*" >>"$LOG"
 if [[ ${1:-} == --version ]]; then echo '10.0.405'; exit 0; fi
 r=; while (($#)); do if [[ $1 == --results-directory ]]; then r=$2; shift 2; else shift; fi; done
+[[ -n $r ]] || exit "${RC:-0}"
 mkdir -p "$r"; case ${MODE:-ok} in none) exit 0;; zero) n=0;p=0;; failed) n=2;p=1;; *) n=2;p=2;; esac
 echo "<TestRun><ResultSummary><Counters total=\"$n\" executed=\"$n\" passed=\"$p\" failed=\"$((n-p))\"/></ResultSummary></TestRun>" >"$r/x.trx"
 [[ ${MODE:-ok} != nocov ]] && echo '<coverage/>' >"$r/coverage.cobertura.xml"
@@ -28,6 +29,12 @@ runfail env MODE=zero bash "$TMP/repo/scripts/test.sh"
 runfail env MODE=failed bash "$TMP/repo/scripts/test.sh"
 : >"$LOG"; env MODE=ok TEST_RESULTS_DIR="$TMP/result" bash "$TMP/repo/scripts/test.sh" --filter FullyQualifiedName~X >"$TMP/out"
 grep -q '^tests: 2 passed$' "$TMP/out"; grep -q -- '--filter FullyQualifiedName~X' "$LOG"
+# The settings of the SDK are written by one command before the two parallel builds.
+: >"$LOG"; bash "$TMP/repo/scripts/lint.sh" >"$TMP/out" 2>&1
+[[ $(head -1 "$LOG") == 'nuget list source' && $(grep -c '^build ' "$LOG") == 2 ]] || { echo 'FAIL lint does not prepare the SDK before two builds'; cat "$LOG"; exit 1; }
+: >"$LOG"; rc=0; env RC=7 bash "$TMP/repo/scripts/lint.sh" >"$TMP/out" 2>&1 || rc=$?
+[[ $rc == 7 ]] || { echo "FAIL lint returned $rc instead of 7"; exit 1; }
+! grep -q '^build ' "$LOG" || { echo 'FAIL lint builds after the preparation failed'; exit 1; }
 SDK_LIST='10.0.405 [/fake]' bash "$TMP/repo/scripts/dotnet.sh" --version >"$TMP/out"
 grep -q '^--version$' "$LOG" || { echo 'FAIL host dotnet not selected for 10.0 SDK'; exit 1; }
 : >"$LOG"
