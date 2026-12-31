@@ -538,7 +538,7 @@ namespace Reversi4colorWpf
 		private void buttonSave_Click(object sender, RoutedEventArgs e)
 		{
 			this.loadSettingForm();
-			this.Close();
+			this.DialogResult = true;
 		}
 
 		////////////////////////////////////////////////////////////////////////////////

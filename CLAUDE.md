@@ -24,9 +24,8 @@ scripts/shared-hooks.sh check
 
 ## Architecture
 
-- `Reversi4ColorWpf/Model/` contains the game model. `MyReversi` owns the board, legal moves, counts, and history; `ReversiPlay` runs turn and CPU play; `ReversiSetting` stores game and display settings; `ReversiConst` defines game constants; `ReversiPoint` stores board coordinates; `ReversiHistory` stores a move and its color; `ReversiAnz` stores move analysis; and `HslColor` converts HSL and RGB colors.
-- `MainWindow` is the game window and `SettingWindow` edits settings. `ReversiPlay` exposes `ViewMsgDlg`, `DrawSingle`, `CurColMsg`, and `CurStsMsg` delegates as its UI callbacks.
-- `MainWindow` also supplies `MovesMsg` and `LastMoveMsg` callbacks. Call `ReversiPlay` only from a `Task`; its lock is held while UI callbacks wait for the dispatcher.
+- `Reversi4ColorWpf/Model/` contains the game model. `MyReversi` owns the board, legal moves, counts, and history; `ReversiPlay` runs turn and CPU play; `ReversiSetting` stores game and display settings; `ReversiRecord` and `ReversiSave` store CPU results and unfinished games in `Record.xml` and `Save.xml` next to `AppSetting.xml`; `ReversiConst` defines game constants; `ReversiPoint` stores board coordinates; `ReversiHistory` stores a move and its color; `ReversiAnz` stores move analysis; and `HslColor` converts HSL and RGB colors.
+- `MainWindow` is the game window and `SettingWindow` edits settings. `ReversiPlay` calls the window through the `viewMsgDlg`, `drawSingle`, `curColMsg`, `curStsMsg`, `moves`, `lastMove`, and `gameResult` delegates. Call `ReversiPlay` only from a `Task`; its lock is held while UI callbacks wait for the dispatcher.
 - `tools/WpfBuildCheck` is a compile check targeting `net461`. `Reversi4ColorWpf.Tests` links `Model/*.cs` and runs them on `net10.0`. Keep WPF types out of `Model/` and use C# 7.3 syntax supported by both targets.
 - Register every new `.cs`, `.xaml`, or `.resx` file manually in `Reversi4ColorWpf/Reversi4ColorWpf.csproj`; `project-files.test.sh` checks project registration.
 - The namespace is `Reversi4colorWpf` (lowercase `c`), unlike the `Reversi4ColorWpf` directory and assembly name.
