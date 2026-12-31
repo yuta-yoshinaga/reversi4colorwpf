@@ -34,10 +34,6 @@ scripts/shared-hooks.sh check
 
 Tests use xUnit in `Reversi4ColorWpf.Tests/`. Keep tests deterministic. Set board positions with `setMasuStsForcibly` and recalculate with `AnalysisReversi`. `ReversiPlay`'s `Random` cannot be replaced. Write expected values directly. The changed-line coverage gate requires 80% coverage per changed in-scope file.
 
-## Known issues
-
-`MyReversi.makeMasuSts` increments the blue counter for red stones at `Reversi4ColorWpf/Model/MyReversi.cs:616`; blue and red values from `getBetCnt` are therefore incorrect. When fixing it, add blue and red checks to `MyReversiTest`.
-
 ## Self-review checklist
 
 1. Run `bash scripts/lint.sh` and `bash scripts/test.sh` for C# or XAML changes.
