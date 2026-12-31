@@ -60,8 +60,9 @@ function Invoke-Button($Window, [string]$Name) {
   (Get-Member1 $Window $Name).RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent))
 }
 
+# A cast would use the WPF converter, which does not know 'None'.
 function Send-Key($Window, [string]$Key, [int]$Times = 1, [string]$Modifiers = 'None') {
-  for ($i = 0; $i -lt $Times; $i++) { Invoke-Member1 $Window 'HandleKey' @([Windows.Input.Key]$Key, [Windows.Input.ModifierKeys]$Modifiers) }
+  for ($i = 0; $i -lt $Times; $i++) { Invoke-Member1 $Window 'HandleKey' @([Enum]::Parse([Windows.Input.Key], $Key), [Enum]::Parse([Windows.Input.ModifierKeys], $Modifiers)) }
 }
 
 $window = Open-Game ''
