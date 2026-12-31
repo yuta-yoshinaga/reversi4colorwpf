@@ -21,6 +21,12 @@ internal static class Program
     private static int Main(string[] args)
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
+        if (args.Length == 4 && args[0] == "update")
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI"))) { Console.Error.WriteLine("window-test: update test trusts a machine-wide certificate and runs only in CI"); return 2; }
+            try { UpdateTest.Run(args[1], args[2], args[3]); Console.WriteLine("window-test: update ok"); return 0; }
+            catch (Exception ex) { Console.Error.WriteLine("window-test: " + ex); return 1; }
+        }
         if (args.Length is < 1 or > 2 || (args.Length == 2 && args[1] != "--force"))
         {
             Console.Error.WriteLine("usage: WindowTest <out-dir> [--force]");
@@ -44,16 +50,16 @@ internal static class Program
         }
     }
 
-    private static object Field(object target, string name) => target.GetType().GetField(name, Members)!.GetValue(target);
-    private static T Get<T>(object target, string name) => (T)Field(target, name)!;
-    private static void Call(object target, string name, params object[] arguments) => target.GetType().GetMethod(name, Members)!.Invoke(target, arguments);
-    private static void Assert(bool condition, string what)
+    internal static object Field(object target, string name) => target.GetType().GetField(name, Members)!.GetValue(target);
+    internal static T Get<T>(object target, string name) => (T)Field(target, name)!;
+    internal static void Call(object target, string name, params object[] arguments) => target.GetType().GetMethod(name, Members)!.Invoke(target, arguments);
+    internal static void Assert(bool condition, string what)
     {
         if (!condition) throw new InvalidOperationException("window-test: failed: " + what);
         Console.WriteLine("window-test: ok: " + what);
     }
-    private static void Pump() => Dispatcher.CurrentDispatcher.Invoke(new Action(() => { }), DispatcherPriority.Background);
-    private static void WaitUntil(Func<bool> condition, string what)
+    internal static void Pump() => Dispatcher.CurrentDispatcher.Invoke(new Action(() => { }), DispatcherPriority.Background);
+    internal static void WaitUntil(Func<bool> condition, string what)
     {
         var deadline = DateTime.Now.AddSeconds(30);
         while (!condition())
@@ -63,20 +69,20 @@ internal static class Program
             Thread.Sleep(20);
         }
     }
-    private static string Moves(MainWindow window) => Get<System.Windows.Controls.TextBox>(window, "textBox_moves").Text;
-    private static bool Idle(MainWindow window)
+    internal static string Moves(MainWindow window) => Get<System.Windows.Controls.TextBox>(window, "textBox_moves").Text;
+    internal static bool Idle(MainWindow window)
     {
         var play = Get<ReversiPlay>(window, "m_ReversiPlay");
         return play.mPlayLock == 0 && play.mResetPending == 0;
     }
-    private static MainWindow OpenGame(string moves)
+    internal static MainWindow OpenGame(string moves)
     {
         var window = new MainWindow();
         window.Show();
         WaitUntil(() => Get<string[,]>(window, "drawText")[2, 4] != null && Moves(window) == moves && Idle(window), $"a window with the moves '{moves}'");
         return window;
     }
-    private static void SendKey(MainWindow window, Key key, int times = 1, ModifierKeys modifiers = ModifierKeys.None)
+    internal static void SendKey(MainWindow window, Key key, int times = 1, ModifierKeys modifiers = ModifierKeys.None)
     {
         for (var i = 0; i < times; i++) Call(window, "HandleKey", key, modifiers);
     }
@@ -104,7 +110,7 @@ internal static class Program
     {
         new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Y.Y Magic", "Reversi4colorWpf");
-        if (Directory.Exists(data)) foreach (var file in Directory.GetFiles(data, "*.xml")) File.Delete(file);
+        if (Directory.Exists(data)) { foreach (var file in Directory.GetFiles(data, "*.xml")) File.Delete(file); var update = Path.Combine(data, "Update.json"); if (File.Exists(update)) File.Delete(update); }
         Directory.CreateDirectory(output);
         output = Path.GetFullPath(output);
 
@@ -152,7 +158,10 @@ internal static class Program
         var point = window.m_ReversiPlay.mReversi.getPoint(4, 0); var watch = Stopwatch.StartNew(); Call(window, "PlaySquare", point.y, point.x);
         WaitUntil(() => Moves(window).Split(' ').Length >= 7 && Idle(window), "the answers of the strong CPUs");
         Console.WriteLine($"window-test: three strong CPUs answered in {watch.ElapsedMilliseconds} ms"); SavePicture(window, output, "dark");
-        var settingsWindow = new SettingWindow(setting.Clone()); settingsWindow.Show(); SavePicture(settingsWindow, output, "setting");
+        var settingsWindow = new SettingWindow(setting.Clone(), UpdateHost.Create(window)); settingsWindow.Show();
+        Assert(Get<System.Windows.Controls.GroupBox>(settingsWindow, "groupBoxUpdate").IsEnabled, "the update settings are enabled");
+        Assert(Get<System.Windows.Controls.CheckBox>(settingsWindow, "checkBoxUpdateAuto").IsChecked == true, "automatic update is checked by default");
+        SavePicture(settingsWindow, output, "setting");
         var strong = Get<System.Windows.Controls.Primitives.ToggleButton>(settingsWindow, "radioButtonType3");
         Assert(strong.IsEnabled && strong.IsChecked == true, "the strong CPU can be chosen");
         Get<System.Windows.Controls.Primitives.ToggleButton>(settingsWindow, "radioButtonType4").IsChecked = true;

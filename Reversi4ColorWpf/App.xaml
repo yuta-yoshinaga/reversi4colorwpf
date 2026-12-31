@@ -1,8 +1,7 @@
-﻿<Application x:Class="ReversiWpf.App"
+﻿<Application x:Class="Reversi4colorWpf.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:ReversiWpf"
-             StartupUri="MainWindow.xaml">
+             xmlns:local="clr-namespace:Reversi4colorWpf">
     <Application.Resources>
          
     </Application.Resources>
