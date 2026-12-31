@@ -38,8 +38,20 @@ Tests use xUnit in `Reversi4ColorWpf.Tests/`. Keep tests deterministic. Set boar
 
 `MyReversi.makeMasuSts` increments the blue counter for red stones at `Reversi4ColorWpf/Model/MyReversi.cs:616`; blue and red values from `getBetCnt` are therefore incorrect. When fixing it, add blue and red checks to `MyReversiTest`.
 
+## Self-review checklist
+
+1. Run `bash scripts/lint.sh` and `bash scripts/test.sh` for C# or XAML changes.
+2. Run the coverage gate for changes in `Model/`.
+3. Run `bash scripts/hooks-test.sh` for hook, workflow, or repository instruction changes.
+4. Review the diff for unintended files and confirm documented paths and commands exist.
+
+## CI
+
+`.github/workflows/ci.yml` runs four jobs: Hook Tests, Lint, Tests, and Windows Build. Windows Build is the only one that builds the shipping `Reversi4ColorWpf.csproj`; `scripts/lint.sh` compiles the same sources on Linux as a stand-in. When a job is renamed, change the required jobs in `merge-gate.sh` too.
+
 ## Git workflow
 
+- The commit hooks refuse `git commit -a`, `-p`, `--interactive`, and a commit with paths: run `git add <file>` first. A commit while C#, XAML, or project files are changed runs `scripts/lint.sh`.
 - `develop` is the default branch and the target for pull requests.
 - Pushes, pull requests, and merges require an explicit instruction in the current session.
 - GitHub Pages publishes committed Doxygen output from `docs/` on `master`. Do not edit `docs/` by hand.
