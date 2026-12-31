@@ -39,11 +39,12 @@ Tests use xUnit in `Reversi4ColorWpf.Tests/`. Keep tests deterministic. Set boar
 1. Run `bash scripts/lint.sh` and `bash scripts/test.sh` for C# or XAML changes.
 2. Run the coverage gate for changes in `Model/`.
 3. Run `bash scripts/hooks-test.sh` for hook, workflow, or repository instruction changes.
-4. Review the diff for unintended files and confirm documented paths and commands exist.
+4. CI only checks that the window opens. Say so when a change to the forms was not tried by hand on Windows.
+5. Review the diff for unintended files and confirm documented paths and commands exist.
 
 ## CI
 
-`.github/workflows/ci.yml` runs four jobs: Hook Tests, Lint, Tests, and Windows Build. Windows Build is the only one that builds the shipping `Reversi4ColorWpf.csproj`; `scripts/lint.sh` compiles the same sources on Linux as a stand-in. `develop` and `master` require these four jobs and the CodeQL checks (`Analyze (csharp, none)` and `CodeQL`) to pass. When a job is renamed, change the required checks in the branch protection and in `merge-gate.sh` too. Administrators can still bypass them; do not do that without an explicit instruction.
+`.github/workflows/ci.yml` runs four jobs: Hook Tests, Lint, Tests, and Windows App. Windows App is the only one that builds the shipping `Reversi4ColorWpf.csproj` with `scripts/build-app.ps1`; `scripts/smoke-app.ps1` checks only that its window opens. Its `app` artifact is retained for 14 days. `scripts/lint.sh` compiles the same sources on Linux as a stand-in. `develop` and `master` require these four jobs and the CodeQL checks (`Analyze (csharp, none)` and `CodeQL`) to pass. When a job is renamed, change the required checks in the branch protection and in `merge-gate.sh` too. Administrators can still bypass them; do not do that without an explicit instruction.
 
 The default `GITHUB_TOKEN` permission is read-only. A workflow that writes must declare its own `permissions`. Dependabot opens security fixes. `renovate.json` configures the other updates (Mondays, against `develop`, never merged automatically) and works only while the Renovate app has access to this repository.
 
@@ -52,8 +53,8 @@ The default `GITHUB_TOKEN` permission is read-only. A workflow that writes must 
 - The commit hooks refuse `git commit -a`, `-p`, `--interactive`, and a commit with paths: run `git add <file>` first. A commit while C#, XAML, or project files are changed runs `scripts/lint.sh`.
 - `develop` is the default branch and the target for pull requests.
 - Pushes, pull requests, and merges require an explicit instruction in the current session.
+- A push to `master` creates a version tag without a `v` prefix and a GitHub Release (`.github/workflows/release-tag.yml`). Confirm a merge into `master` separately with the user. No pull request check tries this workflow. The release carries the zip made by `scripts/package-app.sh`; if the upload fails after the release was created, attach the files by hand with `gh release upload`, because a rerun makes no release.
 - GitHub Pages publishes committed Doxygen output from `docs/` on `master`. Do not edit `docs/` by hand.
-- `deploy.yml` is conditioned on `github.ref == 'master'`, so its pull request close event does not run the job; its version detection also refers to the obsolete `ReversiForm/` paths.
 - Shared hooks are copies from `go_trumpcards`. Do not fix their copies here; use `scripts/shared-hooks.sh sync <SHA>` with the source commit.
 
 ## Commit message format
