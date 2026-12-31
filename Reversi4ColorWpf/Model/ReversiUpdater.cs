@@ -18,6 +18,8 @@ namespace Reversi4colorWpf
 		string version { get; }
 		/// <summary>インストーラーで入れたアプリならtrueです。zipから起動したアプリは入れ替えません。</summary>
 		bool installed { get; }
+		/// <summary>同じ実行ファイルのアプリがほかにも開いていればtrueです。開いたままだとインストーラーが入れ替えられません。</summary>
+		bool otherCopyOpen { get; }
 		/// <summary>今の時刻です。</summary>
 		DateTimeOffset now { get; }
 		/// <summary>質問して、承諾されたらtrueを返します。Enterで承諾にならないようにします。</summary>
@@ -46,19 +48,21 @@ namespace Reversi4colorWpf
 		private readonly HttpClient client;
 		private readonly string stateFile;
 		private readonly string updateDir;
+		private readonly TimeSpan idleLimit;
 		private long lastCheck;
 		private bool auto;
 		private Task runningCheck;
 		private bool runningManual;
 
 		/// <summary>更新確認に使うホスト、HTTP処理、状態ファイル、作業フォルダーを設定します。</summary>
-		public ReversiUpdater(IReversiUpdateHost host, HttpMessageHandler handler, string stateFile, string updateDir)
+		public ReversiUpdater(IReversiUpdateHost host, HttpMessageHandler handler, string stateFile, string updateDir, TimeSpan? idleLimit = null)
 		{
 			this.host = host;
 			client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = 4 * 1024 * 1024 };
 			client.DefaultRequestHeaders.UserAgent.ParseAdd("Reversi4ColorWpf"); // GitHub APIはUser-Agentのない要求を拒否します。
 			this.stateFile = stateFile;
 			this.updateDir = updateDir;
+			this.idleLimit = idleLimit ?? TimeSpan.FromSeconds(60);
 			auto = true;
 			lastCheck = 0;
 			try
@@ -139,6 +143,7 @@ namespace Reversi4colorWpf
 				if (host.installed && hasAsset)
 				{
 					if (!host.ask("新しい版 " + tag + " があります。(今の版は " + host.version + ")\n\nダウンロードして入れ替え、アプリを開き直します。対局は続きから遊べます。\n更新しますか？")) return;
+					if (otherCopyOpen()) return;
 					await downloadAndInstall(tag, digest);
 				}
 				else if (host.ask("新しい版 " + tag + " があります。(今の版は " + host.version + ")\n\nダウンロードページを開きますか？")) host.openPage(Repository + "/releases/tag/" + tag);
@@ -165,18 +170,23 @@ namespace Reversi4colorWpf
 				Directory.CreateDirectory(updateDir);
 				using var request = new HttpRequestMessage(HttpMethod.Get, Repository + "/releases/download/" + tag + "/" + name);
 				using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(30));
-				using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+				using var idle = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+				idle.CancelAfter(idleLimit);
+				using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, idle.Token);
 				if (!response.IsSuccessStatusCode) throw new HttpRequestException("Installer download returned a non-success status.");
 				long length = response.Content.Headers.ContentLength ?? 0;
 				long copied = 0;
 				double previous = -1;
-				using (var input = await response.Content.ReadAsStreamAsync(timeout.Token))
+				using (var input = await response.Content.ReadAsStreamAsync(idle.Token))
 				using (var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
 				{
 					byte[] buffer = new byte[81920];
 					int count;
-					while ((count = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), timeout.Token)) > 0)
+					while (true)
 					{
+						idle.CancelAfter(idleLimit);
+						count = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), idle.Token);
+						if (count == 0) break;
 						await output.WriteAsync(buffer.AsMemory(0, count), timeout.Token);
 						copied += count;
 						if (length > 0)
@@ -192,6 +202,7 @@ namespace Reversi4colorWpf
 				byte[] actual = await SHA256.HashDataAsync(file, timeout.Token);
 				if (!Convert.ToHexString(actual).Equals(digest, StringComparison.OrdinalIgnoreCase)) throw new CryptographicException("Installer digest did not match.");
 				host.progress(-1);
+				if (otherCopyOpen()) return;
 				host.startInstaller(path, new[] { "/SILENT", "/NORESTART", "/NORESTARTAPPLICATIONS", "/UPDATE=1" });
 				host.quit();
 			}
@@ -202,6 +213,13 @@ namespace Reversi4colorWpf
 				try { if (Directory.Exists(updateDir)) Directory.Delete(updateDir, true); } catch { }
 				if (host.ask("更新できませんでした。\n\nダウンロードページを開きますか？")) host.openPage(Repository + "/releases/tag/" + tag);
 			}
+		}
+
+		private bool otherCopyOpen()
+		{
+			if (!host.otherCopyOpen) return false;
+			host.tell("アプリがほかにも開いています。このままでは更新できません。\n\nほかのウィンドウを閉じてから、設定の「今すぐ確認」で更新してください。");
+			return true;
 		}
 
 		private static bool TryVersion(string value, out int[] parts)

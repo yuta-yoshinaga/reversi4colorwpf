@@ -30,6 +30,30 @@ namespace Reversi4colorWpf
 
         /// <summary>インストール先と実行ファイルの場所が一致するか確認します。</summary>
         public bool installed => IsInstalled(Environment.ProcessPath);
+        /// <summary>同じ実行ファイルの別プロセスが動いているか確認します。</summary>
+        public bool otherCopyOpen
+        {
+            get
+            {
+                string exePath = Environment.ProcessPath;
+                if (string.IsNullOrWhiteSpace(exePath)) return false;
+                Process[] processes;
+                try { processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exePath)); }
+                catch { return false; }
+                foreach (Process process in processes)
+                {
+                    using (process)
+                    {
+                        try
+                        {
+                            if (process.Id != Environment.ProcessId && string.Equals(process.MainModule?.FileName, exePath, StringComparison.OrdinalIgnoreCase)) return true;
+                        }
+                        catch { }
+                    }
+                }
+                return false;
+            }
+        }
         /// <summary>現在のUTC時刻です。</summary>
         public DateTimeOffset now => DateTimeOffset.UtcNow;
 

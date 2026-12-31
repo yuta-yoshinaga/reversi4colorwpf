@@ -61,13 +61,15 @@ internal static class UpdateTest
     /// <summary>Answers the message box with this text. The default button must be No, because Enter also places stones.</summary>
     private static void Answer(int pid, string text, string button)
     {
-        var box = WaitFor(() => Elements(pid, AutomationElement.ClassNameProperty, "#32770").FirstOrDefault(dialog =>
-            dialog.FindAll(TreeScope.Descendants, System.Windows.Automation.Condition.TrueCondition).Cast<AutomationElement>().Any(part => part.Current.Name.Contains(text, StringComparison.Ordinal))),
-            $"a question with '{text}'");
+        var box = MessageBox(pid, text, $"a question with '{text}'");
         AutomationElement Button(string id) => box.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
         WaitFor(() => Button(No).Current.HasKeyboardFocus, "No is the default answer");
         ((InvokePattern)Button(button).GetCurrentPattern(InvokePattern.Pattern)).Invoke();
     }
+
+    private static AutomationElement MessageBox(int pid, string text, string what) => WaitFor(() =>
+        Elements(pid, AutomationElement.ClassNameProperty, "#32770").FirstOrDefault(dialog =>
+            dialog.FindAll(TreeScope.Descendants, System.Windows.Automation.Condition.TrueCondition).Cast<AutomationElement>().Any(part => part.Current.Name.Contains(text, StringComparison.Ordinal))), what);
 
     private static Process Running(string exe) => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe))
         .FirstOrDefault(process => string.Equals(process.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase));
@@ -138,6 +140,17 @@ internal static class UpdateTest
             Program.Assert(!old.HasExited && FileVersion(exe) == oldVersion, "a changed installer is refused and the app goes on");
 
             gitHub.Corrupt = false;
+            using var second = Process.Start(start);
+            WaitForGame(second.Id, moves, "a second copy is open");
+            Click(pid, "buttonUpdateCheck");
+            Answer(pid, nextVersion, Yes);
+            var blocked = MessageBox(pid, "ほかにも開いています", "the update is blocked while a second copy is open");
+            ((WindowPattern)blocked.GetCurrentPattern(WindowPattern.Pattern)).Close();
+            Program.Assert(!old.HasExited && FileVersion(exe) == oldVersion, "the app stays open while a second copy would block the installer");
+            second.Refresh();
+            second.CloseMainWindow();
+            WaitFor(() => second.HasExited, "the second copy closes");
+
             Click(pid, "buttonUpdateCheck");
             Answer(pid, nextVersion, Yes);
             WaitFor(() => old.HasExited, "the old app ends");

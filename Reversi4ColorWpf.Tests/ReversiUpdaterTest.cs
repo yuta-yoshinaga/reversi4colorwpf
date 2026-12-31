@@ -37,6 +37,9 @@ namespace Reversi4ColorWpf.Tests
 			public DateTimeOffset now => Now;
 			public Queue<bool> Answers = new Queue<bool>();
 			public bool StartFails;
+			/// <summary>One answer per question whether another copy of the app is open; no more answers mean no.</summary>
+			public Queue<bool> Copies = new Queue<bool>();
+			public bool otherCopyOpen => Copies.Count > 0 && Copies.Dequeue();
 			public List<string> Questions = new List<string>();
 			public List<string> Told = new List<string>();
 			public List<string> Opened = new List<string>();
@@ -74,6 +77,19 @@ namespace Reversi4ColorWpf.Tests
 				Assert.NotEmpty(request.Headers.UserAgent); // GitHub refuses a request without it.
 				if (Gate != null) await Gate.Task;
 				return request.RequestUri.AbsoluteUri == Api ? Release() : Setup();
+			}
+		}
+
+		/// <summary>Sends the installer in pieces with a pause before each, and nothing more after some of them.</summary>
+		private sealed class SlowStream : MemoryStream
+		{
+			private readonly int pause;
+			private int pieces;
+			public SlowStream(int pause, int pieces) : base(Installer) { this.pause = pause; this.pieces = pieces; }
+			public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
+			{
+				await Task.Delay(pieces-- > 0 ? pause : Timeout.Infinite, token);
+				return await base.ReadAsync(buffer.Slice(0, Math.Min(buffer.Length, 50_000)), token);
 			}
 		}
 
@@ -282,6 +298,60 @@ namespace Reversi4ColorWpf.Tests
 			Assert.Equal(openPage ? new[] { Page + "tag/2.2.0" } : Array.Empty<string>(), host.Opened);
 			Assert.Equal(-1, host.Progress.Last());
 			Assert.False(Directory.Exists(UpdateDir) && Directory.EnumerateFiles(UpdateDir).Any(), "the refused file is gone");
+		}
+
+		[Theory]
+		[InlineData(0)]
+		[InlineData(2)]
+		public async Task ADownloadThatStopsWithoutAnErrorIsGivenUp(int pieces)
+		{
+			var host = new Host { Answers = new Queue<bool>(new[] { true, true }) };
+			var gitHub = new GitHub { Release = Release("2.2.0"), Setup = () => new HttpResponseMessage { Content = new StreamContent(new SlowStream(0, pieces)) } };
+
+			await new ReversiUpdater(host, gitHub, StateFile, UpdateDir, TimeSpan.FromMilliseconds(200)).startAsync().WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+			Assert.Empty(host.Started);
+			Assert.Equal(0, host.Quit);
+			Assert.Contains("更新できませんでした", host.Questions[1]);
+			Assert.Equal(new[] { Page + "tag/2.2.0" }, host.Opened);
+			Assert.Equal(-1, host.Progress.Last());
+		}
+
+		[Fact]
+		public async Task ASlowDownloadThatGoesOnIsNotGivenUp()
+		{
+			// Seven reads of 300 ms take longer than the limit of 1.5 s, but no single one does.
+			var host = new Host { Answers = new Queue<bool>(new[] { true }) };
+			var gitHub = new GitHub { Release = Release("2.2.0"), Setup = () => new HttpResponseMessage { Content = new StreamContent(new SlowStream(300, 7)) } };
+
+			await new ReversiUpdater(host, gitHub, StateFile, UpdateDir, TimeSpan.FromMilliseconds(1500)).startAsync();
+
+			Assert.Equal(Installer, Assert.Single(host.Started).Content);
+			Assert.Equal(1, host.Quit);
+		}
+
+		[Theory]
+		[InlineData(true, false, 1)]
+		[InlineData(false, true, 2)]
+		public async Task TheAppStaysOpenWhileAnotherCopyWouldBlockTheInstaller(bool before, bool after, int requests)
+		{
+			var host = new Host { Answers = new Queue<bool>(new[] { true, true }), Copies = new Queue<bool>(new[] { before, after }) };
+			var gitHub = new GitHub { Release = Release("2.2.0") };
+			var updater = Create(host, gitHub);
+
+			await updater.startAsync();
+
+			Assert.Equal(requests, gitHub.Urls.Count);
+			Assert.Empty(host.Started); Assert.Empty(host.Opened); Assert.Equal(0, host.Quit);
+			Assert.Single(host.Questions);
+			Assert.Contains("ほかにも開いています", Assert.Single(host.Told));
+			if (after) Assert.Equal(-1, host.Progress.Last());
+
+			// It works after the other copy is closed.
+			host.Copies.Clear();
+			await updater.checkAsync(true);
+			Assert.Single(host.Started);
+			Assert.Equal(1, host.Quit);
 		}
 
 		[Theory]
