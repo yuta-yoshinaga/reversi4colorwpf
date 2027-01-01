@@ -57,7 +57,7 @@ The default `GITHUB_TOKEN` permission is read-only. A workflow that writes must 
 - A push to `master` creates a version tag without a `v` prefix and a GitHub Release (`.github/workflows/release-tag.yml`). Confirm a merge into `master` separately with the user. No pull request check tries this workflow. The zip from `scripts/package-app.sh` and installer from `scripts/build-installer.ps1` are both built and tested before the tag exists. `immutableCreate` prevents a release without the files. The release is a draft until its files are uploaded; after a failed run, delete the draft and rerun.
 - `.github/workflows/api-docs.yml` generates API documentation from comments with `Doxygen/Doxyfile.doxy` and publishes it to https://yuta-yoshinaga.github.io/reversi4colorwpf/ on every push to `develop`; pull requests only generate it. Existing comments have many deficiencies, so warnings do not fail the build, but add explanations to new members. Do not commit `Doxygen/html/`.
 - Never change the `AppId` in `installer/Reversi4ColorWpf.iss`.
-- Shared hooks are copies from `go_trumpcards`. Do not fix their copies here; use `scripts/shared-hooks.sh sync <SHA>` with the source commit.
+- Shared hooks are copies from `repo-standards`. Do not fix their copies here; use `scripts/shared-hooks.sh sync <SHA>` with the source commit.
 
 ## Commit message format
 
