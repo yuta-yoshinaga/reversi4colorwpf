@@ -5,8 +5,13 @@
 #ifndef AppVersion
   #error AppVersion must be supplied with /DAppVersion
 #endif
+; Only tests use "no": on a CI machine, closing another program can freeze the machine.
+#ifndef CloseApps
+  #define CloseApps "yes"
+#endif
 
 [Setup]
+CloseApplications={#CloseApps}
 ; Never change this ID: updates find the existing installation by it.
 AppId={{F6CB04A9-C8FC-4D18-A350-EAE64E2397D7}
 AppName=Reversi4ColorWpf
