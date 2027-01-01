@@ -36,9 +36,11 @@ function Get-Entries {
   @(Get-ItemProperty $keys -ErrorAction SilentlyContinue |
     Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -like "$name*" })
 }
+# A program of the CI machine sometimes holds the new exe. The installer would close it, and then the whole machine stops responding.
+# So the installer must not close any program here.
 # PowerShell does not wait for a GUI program by itself.
 function Invoke-Setup([string]$File, [string]$Log, [switch]$MustFail, [switch]$Update) {
-  $arguments = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$LogDir\$Log`""
+  $arguments = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOCLOSEAPPLICATIONS', "/LOG=`"$LogDir\$Log`""
   if ($Update) { $arguments += '/UPDATE=1' }
   $process = Start-Process $File -PassThru -ArgumentList $arguments
   if (-not $process.WaitForExit(120000)) { $process.Kill(); throw "test-installer: FAILED: $Log did not end in 2 minutes" }
