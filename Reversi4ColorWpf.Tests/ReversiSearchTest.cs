@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using Reversi4colorWpf;
 using Xunit;
@@ -83,6 +84,48 @@ namespace Reversi4ColorWpf.Tests
 
 			Assert.Equal(1, play.mGameEndSts);
 			Assert.NotEqual(0, play.mReversi.getGameEndSts());
+		}
+
+		[Theory]
+		[InlineData(ReversiConst.DEF_TYPE_EASY)]
+		[InlineData(ReversiConst.DEF_TYPE_NOR)]
+		[InlineData(ReversiConst.DEF_TYPE_FAIR)]
+		[InlineData(ReversiConst.DEF_TYPE_HARD)]
+		public void AllFourCpusFinishASixBySixGame(int type)
+		{
+			var play = new ReversiPlay();
+			play.mSetting.mMode = ReversiConst.DEF_MODE_TWO;
+			play.mSetting.mType = type;
+			play.mSetting.mMasuCnt = Size;
+			play.mSetting.mPlayDrawInterVal = 0;
+			play.mSetting.mEndAnim = ReversiConst.DEF_END_ANIM_OFF;
+			play.viewMsgDlg = (title, message) => { };
+			play.reset();
+			for (var turn = 0; turn < 40 && play.mReversi.getGameEndSts() == 0; turn++)
+			{
+				var color = turn % 4 + 1;
+				if (play.mReversi.getPointCnt(color) > 0)
+				{
+					Assert.Equal(1, play.reversiPlayCpu(color, 1));
+				}
+				if (play.mReversi.getGameEndSts() != 0) play.reversiPlayEnd();
+			}
+
+			Assert.Equal(1, play.mGameEndSts);
+			Assert.True(Enumerable.Range(1, 4).Sum(play.mReversi.getBetCnt) <= 36);
+		}
+
+		[Fact]
+		public void SixBySixSettingChoiceIsEnabled()
+		{
+			var directory = new DirectoryInfo(AppContext.BaseDirectory);
+			while (directory != null && !File.Exists(Path.Combine(directory.FullName, "Reversi4ColorWpf", "SettingWindow.xaml"))) directory = directory.Parent;
+			Assert.NotNull(directory);
+			var xaml = File.ReadAllText(Path.Combine(directory.FullName, "Reversi4ColorWpf", "SettingWindow.xaml"));
+			var choice = xaml.Split('\n').Single(line => line.Contains("x:Name=\"radioButtonMasuCntMenu1\""));
+
+			Assert.Contains("Content=\"6\"", choice);
+			Assert.DoesNotContain("IsEnabled=\"False\"", choice);
 		}
 	}
 }

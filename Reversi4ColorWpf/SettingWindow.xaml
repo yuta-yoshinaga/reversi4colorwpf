@@ -38,7 +38,7 @@
             <ComboBox x:Name="comboBoxTheme" Margin="8,4,8,0" VerticalAlignment="Top"/>
         </GroupBox>
         <GroupBox Header="縦横マス数" HorizontalAlignment="Left" Height="53" Margin="10,127,0,0" VerticalAlignment="Top" Width="307">
-            <RadioButton x:Name="radioButtonMasuCntMenu1" Content="6" HorizontalAlignment="Left" Margin="10,10,0,0" VerticalAlignment="Top" GroupName="radioButtonMasuCntMenu" IsEnabled="False"/>
+            <RadioButton x:Name="radioButtonMasuCntMenu1" Content="6" HorizontalAlignment="Left" Margin="10,10,0,0" VerticalAlignment="Top" GroupName="radioButtonMasuCntMenu"/>
         </GroupBox>
         <GroupBox x:Name="groupBoxUpdate" Header="更新" HorizontalAlignment="Left" Height="53" Margin="330,127,0,0" VerticalAlignment="Top" Width="354">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0">
