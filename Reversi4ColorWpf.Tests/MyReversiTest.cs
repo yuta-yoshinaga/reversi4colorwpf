@@ -60,6 +60,18 @@ namespace Reversi4ColorWpf.Tests
 		}
 
 		[Fact]
+		public void SixBySixResetPlacesFourStonesOfEachColorAndBlackCanMove()
+		{
+			var board = new MyReversi(6, 6);
+
+			Assert.Equal(4, board.getBetCnt(Black));
+			Assert.Equal(4, board.getBetCnt(White));
+			Assert.Equal(4, board.getBetCnt(Blue));
+			Assert.Equal(4, board.getBetCnt(Red));
+			Assert.True(board.getPointCnt(Black) > 0);
+		}
+
+		[Fact]
 		public void MoveFlipsEveryOtherColorInAllClosedLines()
 		{
 			var board = NewBoard();

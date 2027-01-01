@@ -25,12 +25,12 @@ namespace Reversi4ColorWpf.Tests
 			return play;
 		}
 
-		private static ReversiPlay Game(int mode, int player = 1, int moves = 0)
+		private static ReversiPlay Game(int mode, int player = 1, int moves = 0, int size = 8)
 		{
 			// The CPUs move at random and sometimes finish the game this early. Such a game has no save.
 			for (var i = 0; ; i++)
 			{
-				var play = New(mode, player);
+				var play = New(mode, player, size);
 				play.reset();
 				for (var j = 0; j < moves && play.mGameEndSts == 0; j++) PlayFirstLegal(play);
 				if (play.mGameEndSts == 0) return play;
@@ -111,6 +111,24 @@ namespace Reversi4ColorWpf.Tests
 			Assert.Equal(0, restored.mPlayLock);
 			Assert.Equal(0, restored.mGameEndSts);
 			Assert.Equal(play.getSave().mMoves, reports.Last());
+			PlayFirstLegal(restored);
+			Assert.True(restored.mReversi.getHistoryCnt() > play.mReversi.getHistoryCnt());
+		}
+
+		[Fact]
+		public void APartlyPlayedSixBySixGameGoesOnFromItsSave()
+		{
+			var play = Game(FourPlayers, moves: 5, size: 6);
+			var serializer = new XmlSerializer(typeof(ReversiSave));
+			var text = new StringWriter();
+			serializer.Serialize(text, play.getSave());
+			var restored = New(FourPlayers, size: 6);
+
+			Assert.True(restored.restore((ReversiSave)serializer.Deserialize(new StringReader(text.ToString()))));
+			Assert.Equal(6, restored.mSetting.mMasuCnt);
+			Assert.Equal(Board(play), Board(restored));
+			Assert.Equal(play.mReversi.getHistoryCnt(), restored.mReversi.getHistoryCnt());
+			Assert.Equal(play.mCurColor, restored.mCurColor);
 			PlayFirstLegal(restored);
 			Assert.True(restored.mReversi.getHistoryCnt() > play.mReversi.getHistoryCnt());
 		}

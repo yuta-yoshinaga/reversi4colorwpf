@@ -2,7 +2,8 @@
 param(
   [Parameter(Mandatory)][string]$Version,
   [string]$OutDir = 'artifacts/installer',
-  [string]$AppDir = 'artifacts/app'
+  [string]$AppDir = 'artifacts/app',
+  [ValidateSet('yes','no')][string]$CloseApps = 'yes'
 )
 $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'build-installer: Version must be X.Y.Z.' }
@@ -15,7 +16,7 @@ if (-not (Test-Path -LiteralPath $app)) { throw "build-installer: app executable
 $out = if ([IO.Path]::IsPathRooted($OutDir)) { $OutDir } else { Join-Path $root $OutDir }
 New-Item -ItemType Directory -Force $out | Out-Null
 $iss = Join-Path $root 'installer/Reversi4ColorWpf.iss'
-& $compiler '/Qp' "/DAppVersion=$Version" "/DAppDir=$appRoot" "/O$out" $iss
+& $compiler '/Qp' "/DAppVersion=$Version" "/DAppDir=$appRoot" "/DCloseApps=$CloseApps" "/O$out" $iss
 if ($LASTEXITCODE -ne 0) { throw "build-installer: ISCC failed (exit $LASTEXITCODE)" }
 $setup = Join-Path $out "Reversi4ColorWpf-Setup-$Version.exe"
 if (-not (Test-Path -LiteralPath $setup)) { throw "build-installer: installer was not produced: $setup" }

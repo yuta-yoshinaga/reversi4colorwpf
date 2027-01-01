@@ -60,7 +60,7 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.new_tag }}
         run: |
-          ./scripts/build-installer.ps1 -Version 99.0.0 -AppDir artifacts/next/app -OutDir artifacts/next/installer
+          ./scripts/build-installer.ps1 -Version 99.0.0 -AppDir artifacts/next/app -OutDir artifacts/next/installer -CloseApps no
           ./scripts/build-installer.ps1 -Version 0.0.1
           ./scripts/build-installer.ps1 -Version $env:VERSION
       - name: Test the installer

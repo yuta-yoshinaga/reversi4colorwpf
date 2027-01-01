@@ -7,6 +7,11 @@ import pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
 raw = (root / 'installer/Reversi4ColorWpf.iss').read_bytes()
 assert raw.isascii(), 'the installer script must be ASCII'
+assert '; Only tests use "no": on a CI machine, closing another program can freeze the machine.' in raw.decode(), 'test-only CloseApps comment is present'
+assert re.search(r'^#ifndef CloseApps\n  #define CloseApps "yes"\n#endif$', raw.decode().replace('\r\n', '\n'), re.M), 'CloseApps defaults to yes'
+assert 'CloseApplications={#CloseApps}' in raw.decode(), 'the installer uses the CloseApps setting'
+test_installer = (root / 'scripts/test-installer.ps1').read_text()
+assert "'/NOCLOSEAPPLICATIONS'" in test_installer, 'the installer test disables closing applications'
 iss = raw.decode().replace('\r\n', '\n')
 def setting(name):
     found = re.findall(rf'^{name}=(.*)$', iss, re.M)
@@ -58,7 +63,9 @@ for name, needed in {'ci.yml': steps,
 for workflow_name in ('ci.yml', 'release-tag.yml'):
     workflow_text = (root / '.github/workflows' / workflow_name).read_text()
     assert './scripts/build-app.ps1 -Version 99.0.0 -OutDir artifacts/next/app' in workflow_text, workflow_name
-    assert './scripts/build-installer.ps1 -Version 99.0.0 -AppDir artifacts/next/app -OutDir artifacts/next/installer' in workflow_text, workflow_name
+    assert './scripts/build-installer.ps1 -Version 99.0.0 -AppDir artifacts/next/app -OutDir artifacts/next/installer -CloseApps no' in workflow_text, workflow_name
+    installer_builds = [line.strip() for line in workflow_text.splitlines() if 'build-installer.ps1' in line and '-CloseApps no' in line]
+    assert installer_builds == ['./scripts/build-installer.ps1 -Version 99.0.0 -AppDir artifacts/next/app -OutDir artifacts/next/installer -CloseApps no'], (workflow_name, installer_builds)
     assert '-NextInstaller artifacts/next/installer/Reversi4ColorWpf-Setup-99.0.0.exe' in workflow_text, workflow_name
 ci = (root / '.github/workflows/ci.yml').read_text()
 assert ci.index('smoke-app.ps1') < ci.index('tools/WindowTest') < ci.index('build-installer.ps1')
