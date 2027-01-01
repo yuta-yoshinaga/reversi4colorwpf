@@ -3,6 +3,17 @@
   "extends": ["github>yuta-yoshinaga/repo-standards", ":semanticCommitTypeAll(chore)"],
   "baseBranchPatterns": ["develop"],
   "automerge": false,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track the Doxygen release tag",
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/api-docs\\.yml$/"],
+      "matchStrings": ["DOXYGEN_TAG:\\s*(?<currentValue>Release_\\d+_\\d+_\\d+)"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "doxygen/doxygen",
+      "versioningTemplate": "regex:^Release_(?<major>\\d+)_(?<minor>\\d+)_(?<patch>\\d+)$"
+    }
+  ],
   "packageRules": [
     {
       "description": "Small updates arrive as one PR and are merged when the required checks pass",
@@ -22,6 +33,16 @@
       "description": "Only .NET versions with long-term support. A new one needs a higher TargetFramework in every project, which dotnet-version.test.sh demands",
       "matchDepNames": ["dotnet-sdk"],
       "allowedVersions": "/^(10|12|14|16|18)\\./"
+    },
+    {
+      "description": "Update the Doxygen release",
+      "matchDepNames": ["doxygen/doxygen"],
+      "groupName": "Doxygen",
+      "groupSlug": "doxygen",
+      "automerge": false,
+      "prBodyNotes": [
+        "Update DOXYGEN_SHA256 in .github/workflows/api-docs.yml by hand; otherwise Build API Docs fails."
+      ]
     }
   ]
 }
