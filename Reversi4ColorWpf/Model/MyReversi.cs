@@ -1881,7 +1881,7 @@ namespace Reversi4colorWpf
 		public ReversiPoint getPoint(int color, int num)
 		{
 			ReversiPoint ret = null;
-			if (this.checkPara(num, 0, (this.mMasuCnt * this.mMasuCnt) - 1) == 0) {
+			if (this.checkPara(num, 0, this.mMasuCnt * this.mMasuCnt - 1) == 0) {
 				if (color == ReversiConst.REVERSI_STS_BLACK)		ret = this.mMasuPointB[num];
 				else if (color == ReversiConst.REVERSI_STS_WHITE)	ret = this.mMasuPointW[num];
 				else if (color == ReversiConst.REVERSI_STS_BLUE)	ret = this.mMasuPointL[num];
@@ -1966,7 +1966,7 @@ namespace Reversi4colorWpf
 		public ReversiHistory getHistory(int num)
 		{
 			ReversiHistory ret = null;
-			if (this.checkPara(num, 0, (this.mMasuCnt * this.mMasuCnt) - 1) == 0) {
+			if (this.checkPara(num, 0, this.mMasuCnt * this.mMasuCnt - 1) == 0) {
 				ret = this.mMasuHist[num];
 			}
 			return ret;
