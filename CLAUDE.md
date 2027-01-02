@@ -58,6 +58,7 @@ The default `GITHUB_TOKEN` permission is read-only. A workflow that writes must 
 - `.github/workflows/api-docs.yml` generates API documentation from comments with `Doxygen/Doxyfile.doxy` and publishes it to https://yuta-yoshinaga.github.io/reversi4colorwpf/ on every push to `develop`; pull requests only generate it. Existing comments have many deficiencies, so warnings do not fail the build, but add explanations to new members. Do not commit `Doxygen/html/`.
 - Never change the `AppId` in `installer/Reversi4ColorWpf.iss`.
 - Shared hooks are copies from `repo-standards`. Do not fix their copies here; use `scripts/shared-hooks.sh sync <SHA>` with the source commit.
+- In this repository, some files of `Model/` are copies of reversiform and reversi4colorform; `scripts/check_design.py` of repo-standards has the list, and CI fails when one differs from `develop` there. Change them in the source, then run `check_design.py sync reversi4colorwpf`.
 
 ## Commit message format
 
