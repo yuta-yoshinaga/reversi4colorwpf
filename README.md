@@ -41,8 +41,6 @@
 
 ## アプリの入れ方
 
-### ダウンロード
-
 [最新リリース](https://github.com/yuta-yoshinaga/reversi4colorwpf/releases/latest) から `Reversi4ColorWpf-Setup-x.y.z.exe` をダウンロードして実行してください。管理者権限は不要です。Windows 10 version 1607 以降の 64 bit 版が必要です。.NET のインストールは不要です。署名がないため「Windows によって PC が保護されました」と表示された場合は、「詳細情報」から「実行」を選んでください。アンインストールは Windows の設定の「アプリ」から行えます。設定と戦績、途中の対局は `%ProgramData%\Y.Y Magic\Reversi4colorWpf` に残ります。
 
 インストールせずに使う場合は、`Reversi4ColorWpf-x.y.z.zip` を展開して `Reversi4ColorWpf.exe` を実行してください。
@@ -53,16 +51,16 @@
 
 ## 仕組み
 
-クラスの説明は [API ドキュメント](https://yuta-yoshinaga.github.io/reversi4colorwpf/) で読めます。`develop` にマージするたびに更新されます。
-
 | 場所 | 役割 |
 |---|---|
-| `Reversi4ColorWpf/Model/` | ゲームの盤面、手番、CPU、設定などを扱うクラスがあります |
-| `Reversi4ColorWpf/MainWindow.xaml` | ゲーム画面を定義します |
-| `Reversi4ColorWpf/SettingWindow.xaml` | 設定画面を定義します |
-| `Reversi4ColorWpf/UpdateHost.cs` | 更新処理を WPF に接続します |
-| `Reversi4ColorWpf.Tests/` | xUnit のテストがあります |
-| `scripts/` | ビルド、試験、配布用のスクリプトがあります |
+| `Reversi4ColorWpf/Model/` | ルール、CPU、設定、戦績、更新の確認。画面には依存しない |
+| `Reversi4ColorWpf/MainWindow.xaml` | 対局の画面 |
+| `Reversi4ColorWpf/SettingWindow.xaml` | 設定の画面 |
+| `Reversi4ColorWpf.Tests/` | `Model/` の試験 |
+| `tools/WindowTest/` | Windows で本物のアプリを操作する試験 |
+| `installer/` | インストーラーの設定 |
+
+クラスの説明は [API ドキュメント](https://yuta-yoshinaga.github.io/reversi4colorwpf/) で読めます。`develop` にマージするたびに更新されます。
 
 ## ほかの版
 
@@ -78,17 +76,17 @@
 
 ## 開発
 
-ビルドには .NET 10 SDK が必要です。Linux では Docker または .NET 10 SDK を使います。
-
 ```sh
 git clone https://github.com/yuta-yoshinaga/reversi4colorwpf.git
 cd reversi4colorwpf
 ```
 
+Docker または .NET SDK 10 が必要です。
+
 | コマンド | 内容 |
 |---|---|
-| `bash scripts/lint.sh` | lint とビルドの確認を実行 |
-| `bash scripts/test.sh` | テストを実行 |
+| `bash scripts/lint.sh` | アプリと試験のビルド。警告があれば失敗 |
+| `bash scripts/test.sh` | `Model/` の試験 |
 
 ほかのコマンドと開発の決まりは [CLAUDE.md](CLAUDE.md) にあります。変更は `develop` 向けの Pull Request で送ってください。
 
