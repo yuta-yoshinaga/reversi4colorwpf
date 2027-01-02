@@ -1,20 +1,17 @@
 # Reversi4colorWPF
+
 [![CI](https://github.com/yuta-yoshinaga/reversi4colorwpf/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/yuta-yoshinaga/reversi4colorwpf/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/yuta-yoshinaga/reversi4colorwpf)](https://github.com/yuta-yoshinaga/reversi4colorwpf/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Windows で遊べる 4 色リバーシ
+黒・白・青・赤の 4 色で競う、Windows で遊べるリバーシです。C# と WPF で作っています。
 
-## Description
-黒、白、青、赤の 4 色で対戦するリバーシです。C# と WPF で作っています。
+**[アプリをダウンロード](https://github.com/yuta-yoshinaga/reversi4colorwpf/releases/latest)**（Windows 10・11 の 64 ビット版）
 
-## Rules
-- プレイヤー 1（黒）、2（白）、3（青）、4（赤）の順に打ちます
-- 相手のコマを自分のコマで挟むと、自分の色になります。挟むコマは何色が混ざっていてもかまいません
-- 置ける場所がないプレイヤーの番は飛ばします
-- 誰も置けなくなったら終わりで、コマが一番多いプレイヤーの勝ちです。一番多いプレイヤーが 2 人以上なら引き分けです
+<img src=".github/images/board.png" alt="対局中の画面" width="480">
 
-## Features
+## できること
+
 - CPU 3 人との対戦と、1 台での 4 人対戦
 - CPU の強さは 4 段階です。「やや強い」と「強い」は、乱数で最後まで打つ試し打ちを繰り返して、勝率の高い手を選びます。CPU 対戦では、プレイヤー 1〜4 のどれになるかを選べます
 - 6×6 から 20×20 までの盤
@@ -26,6 +23,7 @@ Windows で遊べる 4 色リバーシ
 - 新しい版が出ると知らせ、選べばアプリが自分で入れ替わります
 
 ### キーボード操作
+
 | キー | 動作 |
 | --- | --- |
 | 矢印キー | マスを選ぶ |
@@ -34,31 +32,37 @@ Windows で遊べる 4 色リバーシ
 | Ctrl+Z | 待った |
 | F2 | 新しい対局 |
 
-## Usage
-### Download
+## ルール
+
+- プレイヤー 1（黒）、2（白）、3（青）、4（赤）の順に打ちます
+- 相手のコマを自分のコマで挟むと、自分の色になります。挟むコマは何色が混ざっていてもかまいません
+- 置ける場所がないプレイヤーの番は飛ばします
+- 誰も置けなくなったら終わりで、コマが一番多いプレイヤーの勝ちです。一番多いプレイヤーが 2 人以上なら引き分けです
+
+## アプリの入れ方
+
+### ダウンロード
+
 [最新リリース](https://github.com/yuta-yoshinaga/reversi4colorwpf/releases/latest) から `Reversi4ColorWpf-Setup-x.y.z.exe` をダウンロードして実行してください。管理者権限は不要です。Windows 10 version 1607 以降の 64 bit 版が必要です。.NET のインストールは不要です。署名がないため「Windows によって PC が保護されました」と表示された場合は、「詳細情報」から「実行」を選んでください。アンインストールは Windows の設定の「アプリ」から行えます。設定と戦績、途中の対局は `%ProgramData%\Y.Y Magic\Reversi4colorWpf` に残ります。
+
 インストールせずに使う場合は、`Reversi4ColorWpf-x.y.z.zip` を展開して `Reversi4ColorWpf.exe` を実行してください。
 
-### Update
+### 更新
+
 起動時に 1 日 1 回 GitHub で最新リリースを確認し、新しい版があればお知らせします。「はい」を選ぶとダウンロード、検証、入れ替えを行い、アプリを開き直します。対局は続きから遊べます。自動で更新することはありません。SETTING の「更新」から「今すぐ確認」を使え、起動時の確認もオフにできます。zip 版はダウンロードページを開くだけです。対局や設定は送信しません。2.0.0 以前にはこの機能がないため、新しい版を一度手動でインストールしてください。
 
-### Install
-```sh
-git clone https://github.com/yuta-yoshinaga/reversi4colorwpf.git
-cd reversi4colorwpf
-```
+## 仕組み
 
-### Test
+クラスの説明は [API ドキュメント](https://yuta-yoshinaga.github.io/reversi4colorwpf/) で読めます。`develop` にマージするたびに更新されます。
 
-ビルドには .NET 10 SDK が必要です。Linux では Docker または .NET 10 SDK を使います。
-
-```sh
-bash scripts/lint.sh
-bash scripts/test.sh
-```
-
-### Deploy
-[API Document](https://yuta-yoshinaga.github.io/reversi4colorwpf/)
+| 場所 | 役割 |
+|---|---|
+| `Reversi4ColorWpf/Model/` | ゲームの盤面、手番、CPU、設定などを扱うクラスがあります |
+| `Reversi4ColorWpf/MainWindow.xaml` | ゲーム画面を定義します |
+| `Reversi4ColorWpf/SettingWindow.xaml` | 設定画面を定義します |
+| `Reversi4ColorWpf/UpdateHost.cs` | 更新処理を WPF に接続します |
+| `Reversi4ColorWpf.Tests/` | xUnit のテストがあります |
+| `scripts/` | ビルド、試験、配布用のスクリプトがあります |
 
 ## ほかの版
 
@@ -72,12 +76,24 @@ bash scripts/test.sh
 
 ブラウザで遊べる 4 色の版: [Java](https://github.com/yuta-yoshinaga/reversi4colorjava) ／ [PHP](https://github.com/yuta-yoshinaga/reversi4colorphp)
 
-## Contribution
-1. Fork it  
-2. Create your feature branch  
-3. Commit your changes  
-4. Push to the branch  
-5. Create new Pull Request
+## 開発
 
-## License
+ビルドには .NET 10 SDK が必要です。Linux では Docker または .NET 10 SDK を使います。
+
+```sh
+git clone https://github.com/yuta-yoshinaga/reversi4colorwpf.git
+cd reversi4colorwpf
+```
+
+| コマンド | 内容 |
+|---|---|
+| `bash scripts/lint.sh` | lint とビルドの確認を実行 |
+| `bash scripts/test.sh` | テストを実行 |
+
+ほかのコマンドと開発の決まりは [CLAUDE.md](CLAUDE.md) にあります。変更は `develop` 向けの Pull Request で送ってください。
+
+`master` にマージすると、アプリを添付した [Release](https://github.com/yuta-yoshinaga/reversi4colorwpf/releases) が作られます。
+
+## ライセンス
+
 [MIT](LICENSE)
